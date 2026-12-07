@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculus &amp; Kinematics Study Notes</title>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    body {
+      font-family: Georgia, "Times New Roman", serif;
+      line-height: 1.7;
+      color: #1e293b;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 36px 28px;
+      background: #ffffff;
+    }
+    header.note-header {
+      border-bottom: 2px solid #2563eb;
+      padding-bottom: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { color: #0f172a; margin: 0 0 6px; font-size: 1.9rem; }
+    h2 { color: #1d4ed8; margin-top: 28px; font-size: 1.35rem; }
+    .callout {
+      background: #eff6ff;
+      border-left: 4px solid #2563eb;
+      padding: 14px 18px;
+      border-radius: 6px;
+      margin: 18px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      font-family: system-ui, sans-serif;
+      font-size: 0.95rem;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 10px 12px;
+      text-align: left;
+    }
+    th { background: #f1f5f9; }
+  </style>
+</head>
+<body>
+  <header class="note-header">
+    <h1>Lecture 4: Derivatives &amp; Motion</h1>
+    <p><em>PHY-101 / MATH-102 — Interactive Study Notes</em></p>
+  </header>
+
+  <section>
+    <h2>1. Instantaneous Velocity</h2>
+    <p>
+      Given a position function $x(t)$, the <strong>instantaneous velocity</strong>
+      at time $t$ is defined as the derivative \(v(t) = \frac{dx}{dt}\). Click any
+      sentence here to edit text directly while keeping equations protected!
+    </p>
+
+    <div class="callout">
+      <p>
+        <strong>Fundamental Kinematic Identity:</strong> For constant acceleration
+        \(a\), displacement follows:
+      </p>
+      <p>$$\Delta x = v_0 t + \frac{1}{2} a t^2$$</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Key Derivative Rules</h2>
+    <ul>
+      <li><strong>Power Rule:</strong> \(\frac{d}{dx}(x^n) = n x^{n-1}\)</li>
+      <li><strong>Product Rule:</strong> \((fg)' = f'g + fg'\)</li>
+      <li><strong>Chain Rule:</strong> \(\frac{d}{dx}f(g(x)) = f'(g(x)) \cdot g'(x)\)</li>
+    </ul>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Quantity</th>
+          <th>Symbol</th>
+          <th>Formula</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Velocity</td>
+          <td>\(v(t)\)</td>
+          <td>\(\frac{dx}{dt}\)</td>
+        </tr>
+        <tr>
+          <td>Acceleration</td>
+          <td>\(a(t)\)</td>
+          <td>\(\frac{d^2x}{dt^2}\)</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>
