@@ -1,0 +1,44 @@
+{
+  "id": "/",
+  "name": "FutureX Teachers Hub",
+  "short_name": "FutureX Hub",
+  "description": "Empowering Educators. Shaping the Future. Professional HTML & MathJax educational content authoring workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#0A2540",
+  "theme_color": "#0066FF",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/desktop-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "FutureX Teachers Hub Desktop Workspace"
+    },
+    {
+      "src": "/screenshots/mobile-narrow.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "FutureX Teachers Hub Mobile Note Editor"
+    }
+  ]
+}

@@ -31,6 +31,13 @@ export type ParentToIframeMessage =
       fromToolbar?: boolean;
     }
   | {
+      type: 'VHE_INSERT_HTML_BLOCK';
+      token: string;
+      targetBlockId: string | null;
+      html: string;
+      fromToolbar?: boolean;
+    }
+  | {
       type: 'VHE_INSERT_MEDIA';
       token: string;
       targetBlockId: string | null;

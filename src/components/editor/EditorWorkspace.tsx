@@ -2,9 +2,12 @@ import React, { useEffect, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useEditorStore } from '@/store/editorStore';
 import { useUndoRedo } from '@/hooks/useUndoRedo';
+import { AppFooter } from '@/components/layout/AppFooter';
+import { AppSidebar } from '@/components/layout/AppSidebar';
 import { TopNavbar } from '@/components/layout/TopNavbar';
 import { MobileBottomBar } from '@/components/layout/MobileBottomBar';
 import { DocumentCanvas } from './DocumentCanvas';
+import { EditorToolbar } from './EditorToolbar';
 import { FloatingBlockControls } from './FloatingBlockControls';
 import { SelectionToolbar } from './SelectionToolbar';
 import { ImageToolbar } from '@/components/media/ImageToolbar';
@@ -12,6 +15,11 @@ import { AudioToolbar } from '@/components/media/AudioToolbar';
 import { SettingsPanel } from '@/components/panels/SettingsPanel';
 import { ImportDialog } from '@/components/dialogs/ImportDialog';
 import { ExportDialog } from '@/components/dialogs/ExportDialog';
+import { DashboardView } from '@/components/views/DashboardView';
+import { LibraryView } from '@/components/views/LibraryView';
+import { AnalyticsView } from '@/components/views/AnalyticsView';
+import { SettingsView } from '@/components/views/SettingsView';
+import { cn } from '@/utils/cn';
 
 export const EditorWorkspace: React.FC = () => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -20,7 +28,16 @@ export const EditorWorkspace: React.FC = () => {
   const isLoading = useEditorStore((s) => s.isLoading);
   const isDirty = useEditorStore((s) => s.isDirty);
   const parsedDoc = useEditorStore((s) => s.parsedDoc);
+  const activeSection = useEditorStore((s) => s.activeSection);
   const setExportDialogOpen = useEditorStore((s) => s.setExportDialogOpen);
+  const hydrateRecentDocuments = useEditorStore(
+    (s) => s.hydrateRecentDocuments,
+  );
+
+  // Hydrate browser-stored recent lessons from IndexedDB on startup
+  useEffect(() => {
+    void hydrateRecentDocuments();
+  }, [hydrateRecentDocuments]);
 
   // Warn before closing tab if unsaved edits exist
   useEffect(() => {
@@ -47,31 +64,58 @@ export const EditorWorkspace: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [parsedDoc, setExportDialogOpen]);
 
-  return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-background">
-      <TopNavbar
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onUndo={undo}
-        onRedo={redo}
-      />
+  const isEditorActive = activeSection === 'editor';
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <DocumentCanvas
-          iframeRef={iframeRef}
-          onUndo={undo}
-          onRedo={redo}
-        />
-        <SettingsPanel />
+  return (
+    <div className="flex h-full w-full overflow-hidden bg-background">
+      <AppSidebar />
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopNavbar />
+
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          {/* Keep Note Editor mounted so live iframe edits & undo history never reload on tab switch */}
+          <div
+            className={cn(
+              'min-h-0 flex-1 flex-col overflow-hidden',
+              isEditorActive ? 'flex' : 'hidden',
+            )}
+          >
+            <EditorToolbar
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={undo}
+              onRedo={redo}
+            />
+            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+              <DocumentCanvas
+                iframeRef={iframeRef}
+                onUndo={undo}
+                onRedo={redo}
+              />
+              <SettingsPanel />
+            </div>
+          </div>
+
+          {activeSection === 'dashboard' && <DashboardView />}
+          {activeSection === 'library' && <LibraryView />}
+          {activeSection === 'analytics' && <AnalyticsView />}
+          {activeSection === 'settings' && <SettingsView />}
+        </main>
+
+        <AppFooter />
       </div>
 
-      {/* Floating contextual controls positioned via rAF */}
-      <FloatingBlockControls iframeRef={iframeRef} />
-      <SelectionToolbar iframeRef={iframeRef} />
-      <ImageToolbar iframeRef={iframeRef} />
-      <AudioToolbar iframeRef={iframeRef} />
-
-      <MobileBottomBar />
+      {/* Floating contextual controls rendered only when Note Editor is active */}
+      {isEditorActive && (
+        <>
+          <FloatingBlockControls iframeRef={iframeRef} />
+          <SelectionToolbar iframeRef={iframeRef} />
+          <ImageToolbar iframeRef={iframeRef} />
+          <AudioToolbar iframeRef={iframeRef} />
+          <MobileBottomBar />
+        </>
+      )}
 
       <ImportDialog />
       <ExportDialog />
@@ -79,11 +123,11 @@ export const EditorWorkspace: React.FC = () => {
       {isLoading && (
         <div
           aria-live="polite"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#081426]/40 backdrop-blur-sm"
         >
-          <div className="flex items-center gap-2.5 rounded-xl border bg-card px-4 py-3 text-sm font-medium shadow-xl">
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            <span>Processing file…</span>
+          <div className="fx-glass flex items-center gap-3 rounded-2xl px-5 py-3.5 text-sm font-semibold shadow-2xl">
+            <Loader2 className="h-4 w-4 animate-spin text-[#0066FF] dark:text-[#38BDF8]" />
+            <span>Processing educational resource…</span>
           </div>
         </div>
       )}

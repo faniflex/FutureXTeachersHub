@@ -53,21 +53,35 @@ export function useDocument() {
     [importHtmlText, setLoading],
   );
 
-  const loadSampleNote = useCallback(async () => {
-    setLoading(true);
-    try {
-      const resp = await fetch('/sample-notes.html');
-      if (!resp.ok) throw new Error('Sample notes file not found.');
-      const text = await resp.text();
-      importHtmlText(text, 'calculus-study-notes.html');
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Unable to load sample notes.',
-      );
-    } finally {
-      setLoading(false);
+  const createBlankLesson = useCallback(() => {
+    const blankHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Untitled Lesson Notes</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.7;
+      color: #0A2540;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 36px 28px;
+      background: #ffffff;
     }
-  }, [importHtmlText, setLoading]);
+    h1 { color: #0A2540; border-bottom: 2px solid #0066FF; padding-bottom: 10px; }
+    h2 { color: #0066FF; margin-top: 24px; }
+    blockquote { background: #eff6ff; border-left: 4px solid #0066FF; padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <h1>New Lesson Title</h1>
+  <p>Click here to start writing your lesson notes, or click + to add headings, lists, quotes, images, or audio.</p>
+</body>
+</html>`;
+    importHtmlText(blankHtml, 'untitled-lesson.html');
+  }, [importHtmlText]);
 
   const toggleDocumentScripts = useCallback(
     (enabled: boolean) => {
@@ -91,7 +105,7 @@ export function useDocument() {
   return {
     importHtmlFile,
     importHtmlText,
-    loadSampleNote,
+    createBlankLesson,
     toggleDocumentScripts,
   };
 }

@@ -253,14 +253,26 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       if (!raw || raw.startsWith('data:') || raw.startsWith('blob:') || raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('//') || raw.startsWith('#')) return;
       if (externalUrls.indexOf(raw) === -1) externalUrls.push(raw);
     });
+    var rawMathCount = 0;
+    if (mathContainers === 0 && document.body) {
+      var bodyClone = document.body.cloneNode(true);
+      bodyClone.querySelectorAll('[data-vhe-internal], .vhe-inline-add').forEach(function (n) { n.remove(); });
+      var rawMatches = (bodyClone.textContent || '').match(LATEX_RE);
+      rawMathCount = rawMatches ? rawMatches.length : 0;
+    }
+    var plainText = document.body ? (document.body.innerText || document.body.textContent || '').trim() : '';
+    var wordCount = plainText ? plainText.split(/\\s+/).filter(Boolean).length : 0;
+    var readingTimeMinutes = wordCount > 0 ? Math.max(1, Math.ceil(wordCount / 180)) : 0;
     return {
       headingCount: document.body.querySelectorAll('h1,h2,h3,h4,h5,h6').length,
       paragraphCount: document.body.querySelectorAll('p').length,
       imageCount: document.body.querySelectorAll('img').length,
       audioCount: document.body.querySelectorAll('audio').length,
       tableCount: document.body.querySelectorAll('table').length,
-      hasMathJax: hasMathScript || mathContainers > 0,
-      mathCount: mathContainers,
+      hasMathJax: hasMathScript || mathContainers > 0 || rawMathCount > 0,
+      mathCount: Math.max(mathContainers, rawMathCount),
+      wordCount: wordCount,
+      readingTimeMinutes: readingTimeMinutes,
       externalAssetUrls: externalUrls,
       disabledScriptCount: disabledScripts
     };
@@ -725,6 +737,40 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     focusCaretAtStart(created.editTarget);
   }
 
+  function insertHtmlBlock(html, targetBlockId, fromToolbar) {
+    if (!html || !document.body) return;
+    if (mode !== 'edit') {
+      mode = 'edit';
+      document.documentElement.setAttribute('data-vhe-mode', 'edit');
+    }
+    var prevSelectedMedia = selectedMediaEl;
+    finishEditing(false);
+
+    var anchor = null;
+    if (targetBlockId) {
+      anchor = document.querySelector('[data-vhe-block-id="' + targetBlockId + '"]');
+    } else if (fromToolbar) {
+      anchor = prevSelectedMedia || null;
+    } else {
+      anchor = prevSelectedMedia || hoveredBlockEl || lastAnchorBlockEl;
+    }
+
+    var point = resolveInsertionPoint(anchor, true);
+    if (!point || !point.parent) return;
+
+    var holder = document.createElement('div');
+    holder.innerHTML = html;
+    var firstEl = holder.firstElementChild;
+    if (!firstEl) return;
+
+    if (!insertNodeAtPoint(point, firstEl)) return;
+    ensureBlockId(firstEl);
+    try { firstEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+    injectInlineAddButtons();
+    commitDocument('text');
+    refreshMathJax(firstEl);
+  }
+
   function insertMedia(targetBlockId, mediaKind, dataUrl) {
     finishEditing(false);
     var anchor = targetBlockId
@@ -841,6 +887,10 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       }
       case 'VHE_INSERT_BLOCK': {
         insertBlock(msg.blockKind, msg.targetBlockId, msg.fromToolbar);
+        break;
+      }
+      case 'VHE_INSERT_HTML_BLOCK': {
+        insertHtmlBlock(msg.html, msg.targetBlockId, msg.fromToolbar);
         break;
       }
       case 'VHE_INSERT_MEDIA': {

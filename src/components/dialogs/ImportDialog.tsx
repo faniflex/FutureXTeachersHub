@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FileUp, Sparkles } from 'lucide-react';
+import { FilePlus2, FileUp } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -19,7 +19,7 @@ export const ImportDialog: React.FC = () => {
   const isLoading = useEditorStore((s) => s.isLoading);
 
   const { openHtmlPicker } = useMediaPicker();
-  const { importHtmlFile, loadSampleNote } = useDocument();
+  const { importHtmlFile, createBlankLesson } = useDocument();
   const [dragOver, setDragOver] = useState(false);
 
   const handleDrop = async (e: React.DragEvent) => {
@@ -80,12 +80,12 @@ export const ImportDialog: React.FC = () => {
               variant="outline"
               onClick={() => {
                 setOpen(false);
-                void loadSampleNote();
+                createBlankLesson();
               }}
               disabled={isLoading}
             >
-              <Sparkles className="h-4 w-4 text-primary" />
-              Sample Notes
+              <FilePlus2 className="h-4 w-4 text-primary" />
+              New Blank Lesson
             </Button>
           </div>
         </div>

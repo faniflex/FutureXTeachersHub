@@ -4,26 +4,55 @@
 
 @layer base {
   :root {
-    --background: 214 32% 96%;
-    --foreground: 222 47% 11%;
+    --background: 216 50% 97%;
+    --foreground: 210 72% 15%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 210 72% 15%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 214 32% 91%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 214 95% 93%;
-    --accent-foreground: 221 83% 43%;
+    --popover-foreground: 210 72% 15%;
+    --primary: 216 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 215 94% 58%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 214 38% 92%;
+    --muted-foreground: 215 22% 42%;
+    --accent: 207 95% 94%;
+    --accent-foreground: 216 100% 42%;
     --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214 32% 87%;
-    --input: 214 32% 87%;
-    --ring: 221 83% 53%;
-    --radius: 0.625rem;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 88%;
+    --input: 214 32% 88%;
+    --ring: 216 100% 50%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 216 65% 9%;
+    --foreground: 210 40% 96%;
+    --card: 210 72% 15%;
+    --card-foreground: 210 40% 96%;
+    --popover: 215 51% 15%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 216 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 215 94% 58%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 215 51% 15%;
+    --muted-foreground: 213 28% 68%;
+    --accent: 215 51% 20%;
+    --accent-foreground: 199 93% 65%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 215 44% 22%;
+    --input: 215 44% 22%;
+    --ring: 199 93% 60%;
+  }
+
+  :root {
+    --titlebar-x: env(titlebar-area-x, 0px);
+    --titlebar-y: env(titlebar-area-y, 0px);
+    --titlebar-width: env(titlebar-area-width, 100%);
+    --titlebar-height: env(titlebar-area-height, 64px);
   }
 
   * {
@@ -35,15 +64,115 @@
   #root {
     height: 100%;
     overflow: hidden;
+    overscroll-behavior-y: contain;
   }
 
   body {
     @apply bg-background text-foreground;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  button,
+  [role='button'],
+  nav,
+  aside,
+  [role='toolbar'] {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    -webkit-user-select: text;
+    user-select: text;
   }
 }
 
-/* Prevent horizontal bounce on mobile drawers & floating toolbars */
+@layer components {
+  .fx-glass {
+    @apply border border-white/60 bg-white/80 backdrop-blur-xl shadow-fx-card dark:border-white/10 dark:bg-[#0A2540]/80;
+  }
+
+  .fx-card {
+    @apply relative rounded-[20px] border border-slate-200/80 bg-white/90 shadow-fx-card backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2D7FF9]/40 hover:shadow-fx-soft dark:border-[#1E3A5F] dark:bg-[#0A2540]/90 dark:hover:border-[#38BDF8]/50 dark:hover:shadow-[0_12px_32px_-10px_rgba(0,102,255,0.38)];
+  }
+
+  .fx-gradient-border {
+    background: linear-gradient(135deg, rgba(0, 102, 255, 0.14), rgba(56, 189, 248, 0.14));
+  }
+
+  .fx-btn-primary {
+    @apply relative overflow-hidden bg-gradient-to-r from-[#0066FF] via-[#2D7FF9] to-[#0066FF] bg-[length:200%_100%] text-white shadow-fx-glow transition-all duration-200 hover:bg-[position:100%_0] hover:shadow-[0_12px_28px_-6px_rgba(0,102,255,0.55)] active:scale-[0.98];
+  }
+
+  .fx-btn-secondary {
+    @apply border border-[#0066FF]/35 bg-white text-[#0066FF] shadow-sm transition-all duration-200 hover:border-[#0066FF] hover:bg-[#0066FF]/5 hover:shadow-[0_6px_20px_-6px_rgba(0,102,255,0.3)] active:scale-[0.98] dark:border-[#38BDF8]/40 dark:bg-[#13243B] dark:text-[#38BDF8] dark:hover:border-[#38BDF8] dark:hover:bg-[#13243B]/80;
+  }
+}
+
+/* Smooth ripple effect on primary/secondary interactive buttons */
+.fx-ripple {
+  position: relative;
+  overflow: hidden;
+}
+.fx-ripple::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 10%, transparent 10.5%);
+  background-position: center;
+  transform: scale(10);
+  opacity: 0;
+  transition: transform 0.45s, opacity 0.6s;
+  pointer-events: none;
+}
+.fx-ripple:active::after {
+  transform: scale(0);
+  opacity: 0.45;
+  transition: 0s;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 102, 255, 0.45);
+}
+
+/* Prevent horizontal bounce & support notched screens + Window Controls Overlay */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.fx-wco-header {
+  min-height: max(4rem, env(titlebar-area-height, 4rem));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(0.75rem, env(titlebar-area-x, 0px));
+  -webkit-app-region: drag;
+}
+.fx-wco-header button,
+.fx-wco-header a,
+.fx-wco-header input,
+.fx-wco-header [role='button'] {
+  -webkit-app-region: no-drag;
+}
+.overflow-y-auto,
+.overflow-auto {
+  overscroll-behavior-y: contain;
 }

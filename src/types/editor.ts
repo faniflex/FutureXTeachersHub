@@ -1,5 +1,28 @@
 export type EditorMode = 'edit' | 'preview';
 
+export type WorkspaceSection =
+  | 'dashboard'
+  | 'editor'
+  | 'library'
+  | 'analytics'
+  | 'settings';
+
+export type ThemeMode = 'light' | 'dark';
+
+export interface RecentDocumentItem {
+  id: string;
+  title: string;
+  filename: string;
+  subject: string;
+  openedAt: string;
+  updatedAt?: string;
+  wordCount?: number;
+  mathCount?: number;
+  imageCount?: number;
+  audioCount?: number;
+  html?: string;
+}
+
 export type BlockKind = 'paragraph' | 'heading' | 'list' | 'quote';
 
 export type MediaKind = 'image' | 'audio';
@@ -32,6 +55,8 @@ export interface DocumentStats {
   tableCount: number;
   hasMathJax: boolean;
   mathCount: number;
+  wordCount: number;
+  readingTimeMinutes: number;
   externalAssetUrls: string[];
   disabledScriptCount: number;
 }

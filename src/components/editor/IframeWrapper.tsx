@@ -62,6 +62,9 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
   const setFocusIframe = useEditorStore((s) => s.setFocusIframe);
   const setDirty = useEditorStore((s) => s.setDirty);
   const setExportDialogOpen = useEditorStore((s) => s.setExportDialogOpen);
+  const syncCurrentLessonToBrowserData = useEditorStore(
+    (s) => s.syncCurrentLessonToBrowserData,
+  );
 
   const initHistory = useHistoryStore((s) => s.initHistory);
   const pushSnapshot = useHistoryStore((s) => s.pushSnapshot);
@@ -91,6 +94,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
       switch (msg.type) {
         case 'VHE_BRIDGE_READY': {
           setStats(msg.stats);
+          syncCurrentLessonToBrowserData(msg.initialBodyHtml, msg.stats);
           const historyState = useHistoryStore.getState();
           if (historyState.snapshots.length === 0) {
             initHistory(msg.initialBodyHtml);
@@ -152,6 +156,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
         case 'VHE_DOCUMENT_COMMIT': {
           setStats(msg.stats);
           pushSnapshot(msg.bodyHtml);
+          syncCurrentLessonToBrowserData(msg.bodyHtml, msg.stats);
           setDirty(true);
           break;
         }
@@ -197,6 +202,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
     setHoveredBlock,
     setSelectedElement,
     setStats,
+    syncCurrentLessonToBrowserData,
   ]);
 
   if (!parsedDoc) return null;

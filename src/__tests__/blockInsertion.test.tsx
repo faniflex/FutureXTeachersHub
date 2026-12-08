@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EditorToolbar } from '@/components/editor/EditorToolbar';
 import { FloatingBlockControls } from '@/components/editor/FloatingBlockControls';
 import { TopNavbar } from '@/components/layout/TopNavbar';
 import { MediaUploaderProvider } from '@/components/media/MediaUploader';
@@ -87,7 +88,7 @@ describe('Block insertion UI & bridge behavior', () => {
     });
   });
 
-  it('wires TopNavbar Heading, Text, List buttons, disables without doc, and switches Preview -> Edit on insert', () => {
+  it('wires EditorToolbar Heading, Text, List buttons, disables without doc, and switches Preview -> Edit on insert', () => {
     const sendMock = vi.fn();
     useEditorStore.getState().setBridgeSend(sendMock);
 
@@ -95,7 +96,7 @@ describe('Block insertion UI & bridge behavior', () => {
       render(
         <TooltipProvider>
           <MediaUploaderProvider>
-            <TopNavbar
+            <EditorToolbar
               canUndo={false}
               canRedo={false}
               onUndo={vi.fn()}
@@ -123,6 +124,7 @@ describe('Block insertion UI & bridge behavior', () => {
         rawSourceHtml: '<!DOCTYPE html><html><body><p>Hello</p></body></html>',
         parsedDoc,
         mode: 'preview',
+        activeSection: 'editor',
         selectedElement: null,
       });
     });
@@ -130,7 +132,7 @@ describe('Block insertion UI & bridge behavior', () => {
     rerender(
       <TooltipProvider>
         <MediaUploaderProvider>
-          <TopNavbar
+          <EditorToolbar
             canUndo={false}
             canRedo={false}
             onUndo={vi.fn()}
@@ -304,5 +306,27 @@ describe('Block insertion UI & bridge behavior', () => {
     ).pop();
     expect(lastBlock?.tagName).toBe('BLOCKQUOTE');
     expect(lastBlock?.getAttribute('contenteditable')).toBe('true');
+  });
+
+  it('renders FutureX Teachers Hub branding in TopNavbar and toggles dark mode', () => {
+    render(
+      <TooltipProvider>
+        <MediaUploaderProvider>
+          <TopNavbar />
+        </MediaUploaderProvider>
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByText('FutureX Teachers Hub')).toBeInTheDocument();
+    expect(
+      screen.getByText('Empowering Educators. Shaping the Future.'),
+    ).toBeInTheDocument();
+
+    const themeBtn = screen.getByRole('button', {
+      name: /switch to dark mode/i,
+    });
+    fireEvent.click(themeBtn);
+    expect(useEditorStore.getState().theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 });

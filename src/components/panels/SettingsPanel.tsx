@@ -31,9 +31,9 @@ const PanelTabs: React.FC = () => {
       className="flex h-full flex-col"
     >
       <div className="px-4 pt-3">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="element">Element & Media</TabsTrigger>
-          <TabsTrigger value="document">Document</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 rounded-xl">
+          <TabsTrigger value="element" className="rounded-lg">Media</TabsTrigger>
+          <TabsTrigger value="document" className="rounded-lg">Analytics</TabsTrigger>
         </TabsList>
       </div>
       <div className="flex-1 overflow-y-auto">
