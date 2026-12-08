@@ -13,8 +13,6 @@ export const AppFooter: React.FC = () => {
           FutureX Teachers Hub
         </span>
         <span className="text-muted-foreground/60">·</span>
-        <span>Empowering Educators. Shaping the Future.</span>
-        <span className="text-muted-foreground/60">·</span>
         <span className="font-medium text-[#0066FF] dark:text-[#38BDF8]">
           Developed by Fåni
         </span>

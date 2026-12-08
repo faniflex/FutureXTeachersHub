@@ -84,6 +84,10 @@ export type ParentToIframeMessage =
       token: string;
     }
   | {
+      type: 'VHE_CLEAR_INSERT_ANCHOR';
+      token: string;
+    }
+  | {
       type: 'VHE_REQUEST_EXPORT';
       token: string;
       requestId: string;

@@ -22,7 +22,15 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
   const selectedElement = useEditorStore((s) => s.selectedElement);
   const addMenuTarget = useEditorStore((s) => s.addMenuTarget);
   const setAddMenuTarget = useEditorStore((s) => s.setAddMenuTarget);
+  const setInsertAnchorBlockId = useEditorStore((s) => s.setInsertAnchorBlockId);
+  const sendToIframe = useEditorStore((s) => s.sendToIframe);
   const zoom = useEditorStore((s) => s.zoom);
+
+  const closeInlineMenu = () => {
+    setAddMenuTarget(null);
+    setInsertAnchorBlockId(null);
+    sendToIframe({ type: 'VHE_CLEAR_INSERT_ANCHOR' });
+  };
   const fitToWidth = useEditorStore((s) => s.fitToWidth);
 
   const { isMobile } = useResponsiveLayout();
@@ -127,7 +135,7 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
         <>
           <div
             aria-hidden="true"
-            onClick={() => setAddMenuTarget(null)}
+            onClick={closeInlineMenu}
             className="fixed inset-0 z-40 bg-transparent"
           />
           <div
@@ -146,7 +154,7 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
               <button
                 type="button"
                 aria-label="Close menu"
-                onClick={() => setAddMenuTarget(null)}
+                onClick={closeInlineMenu}
                 className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />

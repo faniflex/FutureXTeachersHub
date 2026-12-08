@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AlertTriangle,
   BookOpenText,
+  Calculator,
   Clock,
   Code2,
   FileText,
@@ -10,7 +11,6 @@ import {
   Music,
   Pilcrow,
   ShieldCheck,
-  Sigma,
   Table2,
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
@@ -66,7 +66,7 @@ export const DocumentPanel: React.FC = () => {
     {
       label: 'Equations',
       value: stats?.mathCount ?? 0,
-      icon: Sigma,
+      icon: Calculator,
       accent: 'text-violet-600 bg-violet-500/10 dark:text-violet-300',
     },
     {
@@ -138,59 +138,26 @@ export const DocumentPanel: React.FC = () => {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#0066FF]/20 bg-gradient-to-br from-[#0066FF]/10 via-card to-[#38BDF8]/10 p-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sigma className="h-4 w-4 text-[#0066FF] dark:text-[#38BDF8]" />
-            <span className="text-xs font-bold text-foreground">
-              MathJax Protection
-            </span>
-          </div>
-          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
-            Atomic Lock
-          </span>
-        </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-          {parsedDoc.hasMathJax
-            ? `${stats?.mathCount ?? 0} equation(s) detected. Formulas stay locked and uncorrupted during inline edits.`
-            : 'No MathJax runtime detected yet. Standard LaTeX delimiters remain automatically protected.'}
-        </p>
-      </div>
-
       {stats && stats.externalAssetUrls.length > 0 && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-3 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
           <div className="flex items-center gap-1.5 font-semibold">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span>Relative Local Assets Detected</span>
+            <span>{stats.externalAssetUrls.length} relative asset(s)</span>
           </div>
-          <p className="mt-1 leading-relaxed opacity-90">
-            This lesson references {stats.externalAssetUrls.length} relative
-            path(s) (e.g., <code>{stats.externalAssetUrls[0]}</code>). They are
-            preserved on export, or you can embed replacements as Base64.
-          </p>
         </div>
       )}
 
       <Separator />
 
       <div className="space-y-2.5">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Authoring Controls
-        </div>
-
         <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card/80 p-3">
-          <div className="space-y-0.5">
-            <Label
-              htmlFor="vhe-switch-scripts"
-              className="flex items-center gap-1.5 text-xs font-medium"
-            >
-              <Code2 className="h-3.5 w-3.5 text-[#0066FF] dark:text-[#38BDF8]" />
-              Run Document Scripts
-            </Label>
-            <p className="text-[11px] leading-snug text-muted-foreground">
-              MathJax always runs. Enable only for trusted interactive lessons.
-            </p>
-          </div>
+          <Label
+            htmlFor="vhe-switch-scripts"
+            className="flex items-center gap-1.5 text-xs font-medium"
+          >
+            <Code2 className="h-3.5 w-3.5 text-[#0066FF] dark:text-[#38BDF8]" />
+            Run Document Scripts
+          </Label>
           <Switch
             id="vhe-switch-scripts"
             checked={runScripts}
@@ -199,18 +166,13 @@ export const DocumentPanel: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card/80 p-3">
-          <div className="space-y-0.5">
-            <Label
-              htmlFor="vhe-switch-math"
-              className="flex items-center gap-1.5 text-xs font-medium"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              Lock Math Expressions
-            </Label>
-            <p className="text-[11px] leading-snug text-muted-foreground">
-              Treats LaTeX and MathJax equations as atomic non-editable blocks.
-            </p>
-          </div>
+          <Label
+            htmlFor="vhe-switch-math"
+            className="flex items-center gap-1.5 text-xs font-medium"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+            Lock Math Expressions
+          </Label>
           <Switch
             id="vhe-switch-math"
             checked={protectMath}

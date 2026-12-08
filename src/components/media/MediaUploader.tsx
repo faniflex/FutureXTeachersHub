@@ -38,6 +38,7 @@ export const MediaUploaderProvider: React.FC<{ children: React.ReactNode }> = ({
   const parsedDoc = useEditorStore((s) => s.parsedDoc);
   const sendToIframe = useEditorStore((s) => s.sendToIframe);
   const setLoading = useEditorStore((s) => s.setLoading);
+  const setInsertAnchorBlockId = useEditorStore((s) => s.setInsertAnchorBlockId);
 
   const openHtmlPicker = useCallback(() => {
     htmlInputRef.current?.click();
@@ -49,7 +50,14 @@ export const MediaUploaderProvider: React.FC<{ children: React.ReactNode }> = ({
         toast.error('Please open an HTML document first.');
         return;
       }
-      pendingRequestRef.current = request;
+      const preservedAnchor =
+        request.targetBlockId !== undefined
+          ? request.targetBlockId
+          : useEditorStore.getState().insertAnchorBlockId;
+      pendingRequestRef.current = {
+        ...request,
+        targetBlockId: preservedAnchor ?? null,
+      };
       if (request.kind === 'image') {
         imageInputRef.current?.click();
       } else {
@@ -80,7 +88,11 @@ export const MediaUploaderProvider: React.FC<{ children: React.ReactNode }> = ({
     const req = pendingRequestRef.current;
     pendingRequestRef.current = null;
 
-    if (!file) return;
+    if (!file) {
+      setInsertAnchorBlockId(null);
+      inputEl.value = '';
+      return;
+    }
 
     setLoading(true);
     try {
@@ -119,6 +131,7 @@ export const MediaUploaderProvider: React.FC<{ children: React.ReactNode }> = ({
           : `Could not read the selected ${kind} file.`,
       );
     } finally {
+      setInsertAnchorBlockId(null);
       setLoading(false);
       // Critical mobile fix: only reset input value after ArrayBuffer/FileReader finishes
       inputEl.value = '';

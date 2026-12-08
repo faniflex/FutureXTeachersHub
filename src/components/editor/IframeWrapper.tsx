@@ -58,6 +58,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
   const setSelectedElement = useEditorStore((s) => s.setSelectedElement);
   const setHoveredBlock = useEditorStore((s) => s.setHoveredBlock);
   const setAddMenuTarget = useEditorStore((s) => s.setAddMenuTarget);
+  const setInsertAnchorBlockId = useEditorStore((s) => s.setInsertAnchorBlockId);
   const setBridgeSend = useEditorStore((s) => s.setBridgeSend);
   const setFocusIframe = useEditorStore((s) => s.setFocusIframe);
   const setDirty = useEditorStore((s) => s.setDirty);
@@ -106,6 +107,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
           break;
         }
         case 'VHE_OPEN_ADD_MENU': {
+          setInsertAnchorBlockId(msg.blockId);
           setAddMenuTarget({
             blockId: msg.blockId,
             tagName: msg.tagName,
@@ -118,6 +120,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
           setSelectedElement(msg.selected);
           setHoveredBlock(msg.hoveredBlock);
           setAddMenuTarget(null);
+          setInsertAnchorBlockId(null);
           break;
         }
         case 'VHE_TEXT_SELECTION_UPDATE': {
@@ -199,6 +202,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
     setDirty,
     setExportDialogOpen,
     setAddMenuTarget,
+    setInsertAnchorBlockId,
     setHoveredBlock,
     setSelectedElement,
     setStats,

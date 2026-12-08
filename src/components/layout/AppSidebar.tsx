@@ -1,13 +1,9 @@
 import React from 'react';
 import {
-  BarChart3,
+  Calculator,
   ChevronLeft,
   ChevronRight,
   FileEdit,
-  FolderKanban,
-  LayoutDashboard,
-  Settings,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -22,11 +18,8 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'editor', label: 'Note Editor', icon: FileEdit },
-  { id: 'library', label: 'Resource Library', icon: FolderKanban },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'math', label: 'MathJax Converter', icon: Calculator },
 ];
 
 export const AppSidebar: React.FC = () => {
@@ -50,7 +43,7 @@ export const AppSidebar: React.FC = () => {
       >
         <button
           type="button"
-          onClick={() => setActiveSection('dashboard')}
+          onClick={() => setActiveSection('editor')}
           className="flex items-center gap-2.5 text-left focus:outline-none"
         >
           <BrandLogo size="sm" />
@@ -123,7 +116,7 @@ export const AppSidebar: React.FC = () => {
                   <span className="flex-1 truncate text-left">{label}</span>
                   {showLiveDot && (
                     <span
-                      title={isDirty ? 'Active lesson (unsaved)' : 'Active lesson'}
+                      title={isDirty ? 'Unsaved edits' : 'Active lesson'}
                       className={cn(
                         'h-2 w-2 rounded-full',
                         isDirty ? 'bg-amber-400' : 'bg-emerald-400',
@@ -151,21 +144,6 @@ export const AppSidebar: React.FC = () => {
           </button>
         </div>
       )}
-
-      {/* Workspace academic badge */}
-      {!collapsed && (
-        <div className="border-t border-white/10 p-3">
-          <div className="rounded-2xl border border-white/10 bg-[#13243B]/80 p-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-white">
-              <ShieldCheck className="h-4 w-4 text-[#38BDF8]" />
-              <span>Academic Workspace</span>
-            </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
-              100% browser-local HTML authoring with atomic MathJax protection.
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 
@@ -175,7 +153,7 @@ export const AppSidebar: React.FC = () => {
         aria-label="Primary sidebar"
         className={cn(
           'hidden shrink-0 border-r border-[#1E3A5F]/60 transition-all duration-300 md:block',
-          isSidebarCollapsed ? 'w-[72px]' : 'w-64',
+          isSidebarCollapsed ? 'w-[72px]' : 'w-60',
         )}
       >
         {renderNavContent(isSidebarCollapsed)}
@@ -188,7 +166,7 @@ export const AppSidebar: React.FC = () => {
             onClick={() => setMobileNavOpen(false)}
             className="fixed inset-0 bg-[#081426]/60 backdrop-blur-sm animate-in fade-in-0"
           />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl animate-in slide-in-from-left">
+          <aside className="relative z-10 h-full w-64 max-w-[85vw] shadow-2xl animate-in slide-in-from-left">
             {renderNavContent(false, true)}
           </aside>
         </div>

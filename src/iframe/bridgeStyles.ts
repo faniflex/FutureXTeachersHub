@@ -101,6 +101,45 @@ html[data-vhe-mode="edit"] [data-vhe-math-raw="true"] {
   }
 }
 
+#vhe-block-delete-btn {
+  position: fixed;
+  z-index: 2147483641;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid rgba(225, 29, 72, 0.45);
+  border-radius: 999px;
+  background: #fff1f2;
+  color: #e11d48;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.14s ease, background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+#vhe-block-delete-btn:hover,
+#vhe-block-delete-btn:focus-visible {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+  transform: scale(1.12);
+  outline: none;
+}
+@media (pointer: coarse) {
+  #vhe-block-delete-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 17px;
+  }
+}
+
 #vhe-resize-box {
   position: fixed;
   pointer-events: none;

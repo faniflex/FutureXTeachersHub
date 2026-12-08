@@ -30,17 +30,20 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
   var LATEX_RE = /(\\$\\$[\\s\\S]+?\\$\\$|\\\\\\[[\\s\\S]+?\\\\\\]|\\\\\\([\\s\\S]+?\\\\\\)|(?<!\\\\)\\$(?!\\s)([^\\n$]*?[^\\s\\\\$]|[^\\s\\\\$])\\$(?!\\d))/g;
 
   var ADD_BUTTON_BLOCKS = 'p,h1,h2,h3,h4,h5,h6,blockquote,li';
+  var DELETABLE_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dd,dt,figcaption,figure,table,img,audio';
   var blockSeq = 1;
   var mediaSeq = 1;
   var editingEl = null;
   var editStartHtml = '';
   var selectedMediaEl = null;
   var hoveredBlockEl = null;
-  var lastAnchorBlockEl = null;
+  var insertAnchor = null;
   var activeAddButtonEl = null;
   var typingCommitTimer = null;
   var rafId = null;
   var resizeBox = null;
+  var blockDeleteBtn = null;
+  var deleteTargetEl = null;
   var activeDrag = null;
 
   function post(msg) {
@@ -421,6 +424,94 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     return resizeBox;
   }
 
+  function findDeletableElement(node) {
+    if (!node || node.nodeType !== 1) return null;
+    if (node.closest && node.closest('[data-vhe-internal]')) return null;
+    if (isInMath(node)) return null;
+    var media = node.closest ? node.closest('img, audio') : null;
+    if (media) {
+      var fig = media.parentElement && media.parentElement.tagName === 'FIGURE' && media.parentElement.querySelectorAll('img,audio,video').length === 1
+        ? media.parentElement
+        : null;
+      return fig || media;
+    }
+    var found = node.closest ? node.closest(DELETABLE_SELECTOR) : null;
+    if (!found || found === document.body || found === document.documentElement) return null;
+    return found;
+  }
+
+  function deleteElementNode(target) {
+    if (!target || !target.isConnected || target === document.body) return;
+    if (editingEl && (editingEl === target || target.contains(editingEl))) {
+      clearTimeout(typingCommitTimer);
+      typingCommitTimer = null;
+      editingEl.removeAttribute('contenteditable');
+      editingEl.classList.remove('vhe-editing');
+      editingEl = null;
+      editStartHtml = '';
+    }
+    if (selectedMediaEl && (selectedMediaEl === target || target.contains(selectedMediaEl))) {
+      clearMediaSelection();
+    }
+    if (insertAnchor && (insertAnchor === target || target.contains(insertAnchor))) {
+      insertAnchor = null;
+    }
+    if (hoveredBlockEl && (hoveredBlockEl === target || target.contains(hoveredBlockEl))) {
+      hoveredBlockEl = null;
+    }
+    if (target.parentNode) {
+      target.parentNode.removeChild(target);
+    }
+    updateBlockDeleteBtn(null);
+    injectInlineAddButtons();
+    commitDocument('text');
+    post({ type: 'VHE_SELECTION_CHANGE', selected: null, hoveredBlock: null });
+  }
+
+  function ensureBlockDeleteBtn() {
+    if (blockDeleteBtn && blockDeleteBtn.isConnected) return blockDeleteBtn;
+    blockDeleteBtn = document.createElement('button');
+    blockDeleteBtn.type = 'button';
+    blockDeleteBtn.id = 'vhe-block-delete-btn';
+    blockDeleteBtn.setAttribute('data-vhe-internal', 'block-delete');
+    blockDeleteBtn.setAttribute('contenteditable', 'false');
+    blockDeleteBtn.setAttribute('tabindex', '-1');
+    blockDeleteBtn.setAttribute('title', 'Delete element');
+    blockDeleteBtn.setAttribute('aria-label', 'Delete HTML element');
+    blockDeleteBtn.textContent = '×';
+    blockDeleteBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    blockDeleteBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      deleteElementNode(deleteTargetEl);
+    });
+    document.body.appendChild(blockDeleteBtn);
+    return blockDeleteBtn;
+  }
+
+  function updateBlockDeleteBtn(target) {
+    var btn = ensureBlockDeleteBtn();
+    if (mode !== 'edit' || !target || !target.isConnected || target === document.body) {
+      deleteTargetEl = null;
+      btn.style.display = 'none';
+      return;
+    }
+    deleteTargetEl = target;
+    var r = target.getBoundingClientRect();
+    if (!r || (r.width === 0 && r.height === 0)) {
+      btn.style.display = 'none';
+      return;
+    }
+    var top = Math.max(4, Math.min(window.innerHeight - 28, r.top - 9));
+    var left = Math.max(4, Math.min(window.innerWidth - 28, r.right - 12));
+    btn.style.display = 'flex';
+    btn.style.top = top + 'px';
+    btn.style.left = left + 'px';
+  }
+
   function updateResizeBox() {
     if (!resizeBox) return;
     if (mode !== 'edit' || !selectedMediaEl || !selectedMediaEl.isConnected || selectedMediaEl.tagName !== 'IMG') {
@@ -529,11 +620,11 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     protectRawMath(block);
     editingEl = block;
     hoveredBlockEl = block;
-    lastAnchorBlockEl = block;
 
     var blockId = ensureBlockId(block);
     block.setAttribute('contenteditable', 'true');
     block.classList.add('vhe-editing');
+    updateBlockDeleteBtn(block);
 
     try { block.focus({ preventScroll: true }); } catch (e) { block.focus(); }
     placeCaretAtPoint(block, x, y);
@@ -573,6 +664,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     el.classList.add('vhe-selected');
     ensureResizeBox();
     updateResizeBox();
+    updateBlockDeleteBtn(findDeletableElement(el) || el);
 
     var payload = el.tagName === 'IMG'
       ? buildImageSelectionPayload(el)
@@ -623,21 +715,41 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       if (node === document.body) {
         parent = document.body;
         before = null;
-      } else if (tag === 'LI' || tag === 'TD' || tag === 'TH' || tag === 'CAPTION' || tag === 'DD') {
-        // Insert inside this specific list item / table cell right at the '+' button
+      } else if (tag === 'LI') {
+        if (liftOutOfList) {
+          var list = node.closest('ul, ol, menu');
+          if (list && list.parentElement) {
+            parent = list.parentElement;
+            before = list.nextSibling;
+          } else {
+            parent = node.parentElement;
+            before = node.nextSibling;
+          }
+        } else {
+          parent = node;
+          before = null;
+        }
+      } else if (tag === 'DD') {
         parent = node;
         before = null;
       } else if (tag === 'DT') {
-        parent = node.parentElement;
-        before = node.nextSibling;
-        if (parent && parent.tagName === 'DL') {
-          var dl = parent;
+        var dl = node.closest('dl');
+        if (dl && dl.parentElement) {
           parent = dl.parentElement;
           before = dl.nextSibling;
+        } else {
+          parent = node.parentElement;
+          before = node.nextSibling;
         }
-      } else if (tag === 'TR' || tag === 'THEAD' || tag === 'TBODY' || tag === 'TFOOT') {
-        var table = node.closest('table');
-        if (table) { parent = table.parentElement; before = table.nextSibling; }
+      } else if (
+        tag === 'TD' || tag === 'TH' || tag === 'CAPTION' ||
+        tag === 'TR' || tag === 'THEAD' || tag === 'TBODY' || tag === 'TFOOT' || tag === 'TABLE'
+      ) {
+        var table = tag === 'TABLE' ? node : node.closest('table');
+        if (table && table.parentElement) {
+          parent = table.parentElement;
+          before = table.nextSibling;
+        }
       } else {
         // Insert immediately after the clicked block (before its nextSibling)
         parent = node.parentElement;
@@ -649,9 +761,6 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       var cur = parent;
       var guardList = 0;
       while (cur && cur !== document.body && guardList++ < 100) {
-        if (cur.tagName === 'TD' || cur.tagName === 'TH' || cur.tagName === 'CAPTION') {
-          break;
-        }
         if (cur.tagName === 'UL' || cur.tagName === 'OL' || cur.tagName === 'MENU') {
           if (cur.parentElement) {
             parent = cur.parentElement;
@@ -709,6 +818,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       document.documentElement.setAttribute('data-vhe-mode', 'edit');
     }
     var prevSelectedMedia = selectedMediaEl;
+    var prevInsertAnchor = insertAnchor;
     finishEditing(false);
 
     var anchor = null;
@@ -717,7 +827,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     } else if (fromToolbar) {
       anchor = prevSelectedMedia || null;
     } else {
-      anchor = prevSelectedMedia || hoveredBlockEl || lastAnchorBlockEl;
+      anchor = prevInsertAnchor || prevSelectedMedia || hoveredBlockEl;
     }
 
     var point = resolveInsertionPoint(anchor, true);
@@ -729,6 +839,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     var created = createBlockElement(kind);
     if (!insertNodeAtPoint(point, created.rootEl)) return;
 
+    insertAnchor = null;
     ensureBlockId(created.editTarget);
     try { created.rootEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
     injectInlineAddButtons();
@@ -744,6 +855,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       document.documentElement.setAttribute('data-vhe-mode', 'edit');
     }
     var prevSelectedMedia = selectedMediaEl;
+    var prevInsertAnchor = insertAnchor;
     finishEditing(false);
 
     var anchor = null;
@@ -752,7 +864,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     } else if (fromToolbar) {
       anchor = prevSelectedMedia || null;
     } else {
-      anchor = prevSelectedMedia || hoveredBlockEl || lastAnchorBlockEl;
+      anchor = prevInsertAnchor || prevSelectedMedia || hoveredBlockEl;
     }
 
     var point = resolveInsertionPoint(anchor, true);
@@ -764,6 +876,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     if (!firstEl) return;
 
     if (!insertNodeAtPoint(point, firstEl)) return;
+    insertAnchor = null;
     ensureBlockId(firstEl);
     try { firstEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
     injectInlineAddButtons();
@@ -772,10 +885,11 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
   }
 
   function insertMedia(targetBlockId, mediaKind, dataUrl) {
+    var prevInsertAnchor = insertAnchor;
     finishEditing(false);
     var anchor = targetBlockId
       ? document.querySelector('[data-vhe-block-id="' + targetBlockId + '"]')
-      : (selectedMediaEl || hoveredBlockEl || lastAnchorBlockEl);
+      : (prevInsertAnchor || selectedMediaEl || hoveredBlockEl);
     var point = resolveInsertionPoint(anchor, false);
     if (!point || !point.parent) {
       post({ type: 'VHE_ERROR', message: 'Could not find a valid container for this media.' });
@@ -797,6 +911,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     }
 
     insertNodeAtPoint(point, mediaNode);
+    insertAnchor = null;
 
     try { mediaNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
     injectInlineAddButtons();
@@ -844,6 +959,11 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     rafId = requestAnimationFrame(function () {
       rafId = null;
       updateResizeBox();
+      if (deleteTargetEl && deleteTargetEl.isConnected) {
+        updateBlockDeleteBtn(deleteTargetEl);
+      } else {
+        updateBlockDeleteBtn(null);
+      }
       var selectedRect = null;
       if (selectedMediaEl && selectedMediaEl.isConnected) {
         selectedRect = toRect(selectedMediaEl);
@@ -875,6 +995,8 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
           finishEditing(false);
           clearMediaSelection();
           hoveredBlockEl = null;
+          insertAnchor = null;
+          updateBlockDeleteBtn(null);
           removeInlineAddButtons();
           document.documentElement.removeAttribute('data-vhe-mode');
         }
@@ -978,9 +1100,10 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
         finishEditing(true);
         clearMediaSelection();
         hoveredBlockEl = null;
-        lastAnchorBlockEl = null;
+        insertAnchor = null;
         document.body.innerHTML = msg.bodyHtml;
         ensureResizeBox();
+        ensureBlockDeleteBtn();
         injectInlineAddButtons();
         refreshMathJax(document.body);
         post({ type: 'VHE_SELECTION_CHANGE', selected: null, hoveredBlock: null });
@@ -993,7 +1116,17 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       case 'VHE_CLEAR_SELECTION': {
         finishEditing(false);
         clearMediaSelection();
+        insertAnchor = null;
+        updateBlockDeleteBtn(null);
         post({ type: 'VHE_SELECTION_CHANGE', selected: null, hoveredBlock: null });
+        break;
+      }
+      case 'VHE_CLEAR_INSERT_ANCHOR': {
+        insertAnchor = null;
+        if (activeAddButtonEl) {
+          activeAddButtonEl.removeAttribute('data-vhe-active');
+          activeAddButtonEl = null;
+        }
         break;
       }
       case 'VHE_REQUEST_EXPORT': {
@@ -1015,10 +1148,15 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
   document.addEventListener('pointermove', function (e) {
     if (mode !== 'edit' || activeDrag) return;
     if (e.pointerType === 'touch') return;
-    var block = findEditableBlock(e.target);
+    var t = e.target;
+    if (t && blockDeleteBtn && (t === blockDeleteBtn || blockDeleteBtn.contains(t))) {
+      return;
+    }
+    var delEl = findDeletableElement(t);
+    updateBlockDeleteBtn(delEl || editingEl || selectedMediaEl);
+    var block = findEditableBlock(t);
     if (block === hoveredBlockEl) return;
     hoveredBlockEl = block;
-    if (block) lastAnchorBlockEl = block;
     post({
       type: 'VHE_BLOCK_HOVER',
       block: block ? { blockId: ensureBlockId(block), tagName: block.tagName, rect: toRect(block) } : null
@@ -1042,7 +1180,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
         activeAddButtonEl = addBtn;
         addBtn.setAttribute('data-vhe-active', 'true');
         hoveredBlockEl = ownerBlock;
-        lastAnchorBlockEl = ownerBlock;
+        insertAnchor = ownerBlock;
         var bId = ensureBlockId(ownerBlock);
         post({
           type: 'VHE_OPEN_ADD_MENU',
@@ -1058,6 +1196,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       activeAddButtonEl.removeAttribute('data-vhe-active');
       activeAddButtonEl = null;
     }
+    insertAnchor = null;
 
     if (t.closest && t.closest('[data-vhe-internal]')) return;
 
@@ -1212,6 +1351,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
   function notifyReady() {
     ensureResizeBox();
+    ensureBlockDeleteBtn();
     injectInlineAddButtons();
     post({
       type: 'VHE_BRIDGE_READY',

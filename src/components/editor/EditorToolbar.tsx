@@ -164,8 +164,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         </div>
       </div>
 
-      {/* Center: Mode Toggle + Block & Media Authoring Controls */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Center: Mode Toggle + Space + Block & Media Authoring Controls */}
+      <div className="flex flex-wrap items-center gap-2">
         {!isMobile && (
           <div
             role="group"
@@ -205,12 +205,13 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
         {!isMobile && (
           <>
-            <Separator orientation="vertical" className="h-5" />
-            <div
-              role="group"
-              aria-label="Insert HTML block"
-              className="flex items-center gap-1 rounded-xl border bg-muted/35 p-0.5"
-            >
+            <div className="ml-3 flex items-center gap-2">
+              <Separator orientation="vertical" className="h-5" />
+              <div
+                role="group"
+                aria-label="Insert HTML block"
+                className="flex items-center gap-1 rounded-xl border bg-muted/35 p-0.5"
+              >
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -299,7 +300,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                     <span>Image</span>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Embed image as Base64</TooltipContent>
+                <TooltipContent>Insert image</TooltipContent>
               </Tooltip>
 
               <Tooltip>
@@ -320,8 +321,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                     <span>Audio</span>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Embed audio narration as Base64</TooltipContent>
+                <TooltipContent>Insert audio</TooltipContent>
               </Tooltip>
+            </div>
             </div>
           </>
         )}

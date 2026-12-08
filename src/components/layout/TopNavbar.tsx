@@ -98,7 +98,7 @@ export const TopNavbar: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setActiveSection('dashboard')}
+          onClick={() => setActiveSection('editor')}
           className="flex min-w-0 items-center gap-2.5 text-left md:hidden"
         >
           <BrandLogo size="sm" />
@@ -121,9 +121,6 @@ export const TopNavbar: React.FC = () => {
               </span>
             )}
           </div>
-          <p className="hidden truncate text-[11px] text-muted-foreground sm:block">
-            Empowering Educators. Shaping the Future.
-          </p>
         </div>
       </div>
 

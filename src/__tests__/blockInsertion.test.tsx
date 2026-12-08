@@ -194,9 +194,9 @@ describe('Block insertion UI & bridge behavior', () => {
     });
   });
 
-  it('executes bridgeScript insertBlock immediately after anchor, lifts out of lists, stays in cells, commits history, re-injects +, and sets caret at start', () => {
+  it('executes bridgeScript insertBlock immediately after anchor, lifts out of lists, inserts after table for cells, commits history, re-injects +, sets caret at start, and deletes elements via corner button', () => {
     document.body.innerHTML =
-      '<p id="p1">First</p><ul id="u1"><li id="li1">Item 1</li><li id="li2">Item 2</li></ul><table><tbody><tr><td id="td1">Cell</td></tr></tbody></table><p id="p2">Last</p>';
+      '<p id="p1">First</p><ul id="u1"><li id="li1">Item 1</li><li id="li2">Item 2</li></ul><table id="tbl1"><tbody><tr><td id="td1">Cell</td></tr></tbody></table><p id="p2">Last</p>';
 
     const posted: Array<Record<string, unknown>> = [];
     const fakePort = {
@@ -271,8 +271,9 @@ describe('Block insertion UI & bridge behavior', () => {
     const insertedLi = insertedList.querySelector('li')!;
     expect(insertedLi.getAttribute('contenteditable')).toBe('true');
 
-    // 3. Insert paragraph from inside td1 -> stays inside td1
+    // 3. Insert paragraph from inside td1 -> inserts immediately after tbl1
     const td1 = document.getElementById('td1')!;
+    const tbl1 = document.getElementById('tbl1')!;
     td1.setAttribute('data-vhe-block-id', 'td_anchor');
     fakePort.onmessage!({
       data: {
@@ -282,8 +283,16 @@ describe('Block insertion UI & bridge behavior', () => {
         blockKind: 'paragraph',
       },
     });
-    expect(td1.querySelector('p')).not.toBeNull();
-    expect(td1.querySelector('p')?.getAttribute('contenteditable')).toBe('true');
+    expect(tbl1.nextElementSibling?.tagName).toBe('P');
+    expect(tbl1.nextElementSibling?.getAttribute('contenteditable')).toBe('true');
+
+    // 4. Corner delete button exists and removes hovered/active element cleanly
+    const delBtn = document.getElementById('vhe-block-delete-btn');
+    expect(delBtn).not.toBeNull();
+    posted.length = 0;
+    delBtn!.click();
+    expect(tbl1.nextElementSibling?.id).toBe('p2');
+    expect(posted.some((m) => m.type === 'VHE_DOCUMENT_COMMIT')).toBe(true);
 
     // 4. Toolbar insert with no selection -> appends quote at end of body
     fakePort.onmessage!({
@@ -318,9 +327,6 @@ describe('Block insertion UI & bridge behavior', () => {
     );
 
     expect(screen.getByText('FutureX Teachers Hub')).toBeInTheDocument();
-    expect(
-      screen.getByText('Empowering Educators. Shaping the Future.'),
-    ).toBeInTheDocument();
 
     const themeBtn = screen.getByRole('button', {
       name: /switch to dark mode/i,

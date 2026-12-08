@@ -67,16 +67,16 @@ export interface InsertionPoint {
 export interface InsertionOptions {
   /**
    * When true (for text blocks such as headings, paragraphs, lists, and quotes),
-   * anchors inside a list item are lifted to immediately after the enclosing list
-   * while keeping table cells (<td>, <th>, <caption>) intact.
+   * anchors inside a list item are lifted to immediately after the enclosing list.
    */
   liftOutOfList?: boolean;
 }
 
 /**
- * Resolves a structurally valid DOM insertion point right at the target block's
- * `+` position without ever nesting blocks/media inside <p>, <ul>, <ol>, <table>, <tr>, or <tbody>,
- * and without jumping past remaining sibling blocks or table cells.
+ * Resolves a structurally valid DOM insertion point `{ parent, before }` immediately
+ * after the target block (p, h1-h6, li, blockquote, table cells, dl/dt/dd, etc.)
+ * without nesting blocks/media inside invalid parents or falling back to end of <body>
+ * unless no anchor exists.
  */
 export function resolveSafeInsertionPoint(
   doc: Document,
@@ -119,38 +119,50 @@ export function resolveSafeInsertionPoint(
     if (node === doc.body) {
       parent = doc.body;
       before = null;
-    } else if (
-      tag === 'LI' ||
-      tag === 'TD' ||
-      tag === 'TH' ||
-      tag === 'CAPTION' ||
-      tag === 'DD'
-    ) {
-      // Insert right at the end of this list item / table cell where '+' was clicked,
-      // rather than jumping after the entire list or table.
+    } else if (tag === 'LI') {
+      if (options?.liftOutOfList) {
+        const list = node.closest('ul, ol, menu');
+        if (list && list.parentElement) {
+          parent = list.parentElement;
+          before = list.nextSibling;
+        } else {
+          parent = node.parentElement;
+          before = node.nextSibling;
+        }
+      } else {
+        // Insert right inside the clicked <li> or after its list when invalid
+        parent = node;
+        before = null;
+      }
+    } else if (tag === 'DD') {
       parent = node;
       before = null;
     } else if (tag === 'DT') {
-      parent = node.parentElement;
-      before = node.nextSibling;
-      if (parent && parent.tagName === 'DL') {
-        const dl = parent;
+      const dl = node.closest('dl');
+      if (dl && dl.parentElement) {
         parent = dl.parentElement;
         before = dl.nextSibling;
+      } else {
+        parent = node.parentElement;
+        before = node.nextSibling;
       }
     } else if (
+      tag === 'TD' ||
+      tag === 'TH' ||
+      tag === 'CAPTION' ||
       tag === 'TR' ||
       tag === 'THEAD' ||
       tag === 'TBODY' ||
-      tag === 'TFOOT'
+      tag === 'TFOOT' ||
+      tag === 'TABLE'
     ) {
-      const table = node.closest('table');
-      if (table) {
+      const table = tag === 'TABLE' ? node : node.closest('table');
+      if (table && table.parentElement) {
         parent = table.parentElement;
         before = table.nextSibling;
       }
     } else {
-      // For <p>, <h1>..<h6>, <blockquote>, <div>, <section>, <ul>, <table>, etc.,
+      // For <p>, <h1>..<h6>, <blockquote>, <ul>, <ol>, <dl>, <div>, <section>, etc.,
       // insert immediately after that block (before its nextSibling).
       parent = node.parentElement;
       before = node.nextSibling;
@@ -161,13 +173,6 @@ export function resolveSafeInsertionPoint(
     let cur: Element | null = parent;
     let guardList = 0;
     while (cur && cur !== doc.body && guardList++ < 100) {
-      if (
-        cur.tagName === 'TD' ||
-        cur.tagName === 'TH' ||
-        cur.tagName === 'CAPTION'
-      ) {
-        break;
-      }
       if (
         cur.tagName === 'UL' ||
         cur.tagName === 'OL' ||

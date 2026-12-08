@@ -1,11 +1,6 @@
 export type EditorMode = 'edit' | 'preview';
 
-export type WorkspaceSection =
-  | 'dashboard'
-  | 'editor'
-  | 'library'
-  | 'analytics'
-  | 'settings';
+export type WorkspaceSection = 'editor' | 'math' | 'settings';
 
 export type ThemeMode = 'light' | 'dark';
 

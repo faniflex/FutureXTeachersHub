@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FilePlus2, FileUp, ShieldCheck } from 'lucide-react';
+import { FilePlus2, FileUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useEditorStore } from '@/store/editorStore';
 import { useDocument } from '@/hooks/useDocument';
@@ -167,17 +167,11 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
               </svg>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0066FF]/10 px-3 py-1 text-[11px] font-semibold text-[#0066FF] dark:bg-[#13243B] dark:text-[#38BDF8]">
-              FutureX Note Editor · HTML &amp; MathJax Ready
-            </div>
-
-            <h2 className="mt-3 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            <h2 className="mt-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
               Start Creating Your Next Great Lesson
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Open any educational HTML note to edit text inline, insert
-              headings, lists, images, or voice audio, and export a clean
-              standalone classroom file with CSS and MathJax equations intact.
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Open an HTML file or drop it here to edit text, math, and media.
             </p>
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
@@ -200,14 +194,6 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
                 <FilePlus2 className="h-4 w-4 text-[#0066FF] dark:text-[#38BDF8]" />
                 Create Blank Lesson
               </Button>
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                100% browser-local workspace
-              </span>
-              <span>Drag &amp; drop .html / .htm anywhere</span>
             </div>
           </div>
         </div>

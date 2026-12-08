@@ -15,9 +15,7 @@ import { AudioToolbar } from '@/components/media/AudioToolbar';
 import { SettingsPanel } from '@/components/panels/SettingsPanel';
 import { ImportDialog } from '@/components/dialogs/ImportDialog';
 import { ExportDialog } from '@/components/dialogs/ExportDialog';
-import { DashboardView } from '@/components/views/DashboardView';
-import { LibraryView } from '@/components/views/LibraryView';
-import { AnalyticsView } from '@/components/views/AnalyticsView';
+import { MathConverterView } from '@/components/views/MathConverterView';
 import { SettingsView } from '@/components/views/SettingsView';
 import { cn } from '@/utils/cn';
 
@@ -97,9 +95,7 @@ export const EditorWorkspace: React.FC = () => {
             </div>
           </div>
 
-          {activeSection === 'dashboard' && <DashboardView />}
-          {activeSection === 'library' && <LibraryView />}
-          {activeSection === 'analytics' && <AnalyticsView />}
+          {activeSection === 'math' && <MathConverterView />}
           {activeSection === 'settings' && <SettingsView />}
         </main>
 
@@ -127,7 +123,7 @@ export const EditorWorkspace: React.FC = () => {
         >
           <div className="fx-glass flex items-center gap-3 rounded-2xl px-5 py-3.5 text-sm font-semibold shadow-2xl">
             <Loader2 className="h-4 w-4 animate-spin text-[#0066FF] dark:text-[#38BDF8]" />
-            <span>Processing educational resource…</span>
+            <span>Processing file…</span>
           </div>
         </div>
       )}

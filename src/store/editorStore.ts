@@ -98,6 +98,7 @@ interface EditorState {
   selectedElement: SelectedElement | null;
   hoveredBlock: HoveredBlock | null;
   addMenuTarget: AddMenuTarget | null;
+  insertAnchorBlockId: string | null;
   isSidePanelOpen: boolean;
   isMobileDrawerOpen: boolean;
   isExportDialogOpen: boolean;
@@ -135,6 +136,7 @@ interface EditorState {
   setSelectedElement: (el: SelectedElement | null) => void;
   setHoveredBlock: (block: HoveredBlock | null) => void;
   setAddMenuTarget: (target: AddMenuTarget | null) => void;
+  setInsertAnchorBlockId: (blockId: string | null) => void;
   setSidePanelOpen: (open: boolean) => void;
   setMobileDrawerOpen: (open: boolean) => void;
   setExportDialogOpen: (open: boolean) => void;
@@ -159,7 +161,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   parsedDoc: null,
   filename: 'notes.html',
   mode: 'edit',
-  activeSection: 'dashboard',
+  activeSection: 'editor',
   theme: initialTheme,
   teacherName: initialProfile.teacherName,
   teacherRole: initialProfile.teacherRole,
@@ -175,6 +177,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectedElement: null,
   hoveredBlock: null,
   addMenuTarget: null,
+  insertAnchorBlockId: null,
   isSidePanelOpen: true,
   isMobileDrawerOpen: false,
   isExportDialogOpen: false,
@@ -216,6 +219,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         selectedElement: null,
         hoveredBlock: null,
         addMenuTarget: null,
+        insertAnchorBlockId: null,
         stats: null,
         isDirty: false,
         iframeRevision: state.iframeRevision + 1,
@@ -228,6 +232,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedElement: null,
       hoveredBlock: null,
       addMenuTarget: null,
+      insertAnchorBlockId: null,
       iframeRevision: state.iframeRevision + 1,
     })),
 
@@ -240,6 +245,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedElement: null,
       hoveredBlock: null,
       addMenuTarget: null,
+      insertAnchorBlockId: null,
       isDirty: false,
       iframeRevision: state.iframeRevision + 1,
     })),
@@ -250,6 +256,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedElement: null,
       hoveredBlock: null,
       addMenuTarget: null,
+      insertAnchorBlockId: null,
     });
     get().bridgeSend?.({ type: 'VHE_SET_MODE', mode });
   },
@@ -356,6 +363,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setAddMenuTarget: (addMenuTarget) => set({ addMenuTarget }),
 
+  setInsertAnchorBlockId: (insertAnchorBlockId) => set({ insertAnchorBlockId }),
+
   setSidePanelOpen: (isSidePanelOpen) => set({ isSidePanelOpen }),
 
   setMobileDrawerOpen: (isMobileDrawerOpen) => set({ isMobileDrawerOpen }),
@@ -379,7 +388,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   insertBlock: (kind, options) => {
     const state = get();
     if (!state.parsedDoc) return;
-    const targetBlockId = options?.targetBlockId ?? null;
+    const targetBlockId =
+      options?.targetBlockId !== undefined
+        ? options.targetBlockId
+        : state.insertAnchorBlockId;
     const fromToolbar = options?.fromToolbar ?? false;
     if (state.activeSection !== 'editor') {
       state.setActiveSection('editor');
@@ -388,6 +400,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       state.setMode('edit');
     }
     state.setAddMenuTarget(null);
+    state.setInsertAnchorBlockId(null);
     state.bridgeSend?.({
       type: 'VHE_INSERT_BLOCK',
       targetBlockId,
@@ -400,7 +413,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   insertHtmlBlock: (html, options) => {
     const state = get();
     if (!state.parsedDoc) return;
-    const targetBlockId = options?.targetBlockId ?? null;
+    const targetBlockId =
+      options?.targetBlockId !== undefined
+        ? options.targetBlockId
+        : state.insertAnchorBlockId;
     const fromToolbar = options?.fromToolbar ?? true;
     if (state.activeSection !== 'editor') {
       state.setActiveSection('editor');
@@ -409,6 +425,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       state.setMode('edit');
     }
     state.setAddMenuTarget(null);
+    state.setInsertAnchorBlockId(null);
     state.bridgeSend?.({
       type: 'VHE_INSERT_HTML_BLOCK',
       targetBlockId,

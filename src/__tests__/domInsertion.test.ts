@@ -50,39 +50,34 @@ describe('domInsertion', () => {
     expect((pointFromInnerP?.before as Element)?.id).toBe('after');
   });
 
-  it('keeps blocks inside table cells (<td>, <th>, <caption>) even with liftOutOfList', () => {
+  it('inserts immediately after <table> for table cells (<td>, <th>, <caption>, <tr>)', () => {
     const doc = new DOMParser().parseFromString(
-      '<html><body><main><table><caption id="cap1">Table Title</caption><thead><tr><th id="th1">Col</th></tr></thead><tbody><tr><td id="cell1">42</td><td id="cell2"><ul><li id="cellLi">Nested</li></ul></td></tr></tbody></table><p id="next">Done</p></main></body></html>',
+      '<html><body><main id="m"><table id="tbl"><caption id="cap1">Table Title</caption><thead><tr><th id="th1">Col</th></tr></thead><tbody><tr><td id="cell1">42</td></tr></tbody></table><p id="next">Done</p></main></body></html>',
       'text/html',
     );
 
-    const tdPoint = resolveSafeInsertionPoint(doc, doc.getElementById('cell1'), {
-      liftOutOfList: true,
-    });
-    expect(tdPoint?.parent.id).toBe('cell1');
-    expect(tdPoint?.before).toBeNull();
+    for (const id of ['cell1', 'th1', 'cap1']) {
+      const point = resolveSafeInsertionPoint(doc, doc.getElementById(id), {
+        liftOutOfList: true,
+      });
+      expect(point?.parent.id).toBe('m');
+      expect((point?.before as Element)?.id).toBe('next');
+    }
+  });
 
-    const thPoint = resolveSafeInsertionPoint(doc, doc.getElementById('th1'), {
-      liftOutOfList: true,
-    });
-    expect(thPoint?.parent.id).toBe('th1');
-    expect(thPoint?.before).toBeNull();
-
-    const captionPoint = resolveSafeInsertionPoint(
-      doc,
-      doc.getElementById('cap1'),
-      { liftOutOfList: true },
+  it('handles definition lists (dl/dt/dd) properly', () => {
+    const doc = new DOMParser().parseFromString(
+      '<html><body><main id="m"><dl id="dl1"><dt id="dt1">Term</dt><dd id="dd1">Def</dd></dl><p id="after">After</p></main></body></html>',
+      'text/html',
     );
-    expect(captionPoint?.parent.id).toBe('cap1');
-    expect(captionPoint?.before).toBeNull();
 
-    const cellLiPoint = resolveSafeInsertionPoint(
-      doc,
-      doc.getElementById('cellLi'),
-      { liftOutOfList: true },
-    );
-    expect(cellLiPoint?.parent.id).toBe('cell2');
-    expect(cellLiPoint?.before).toBeNull();
+    const ddPoint = resolveSafeInsertionPoint(doc, doc.getElementById('dd1'));
+    expect(ddPoint?.parent.id).toBe('dd1');
+    expect(ddPoint?.before).toBeNull();
+
+    const dtPoint = resolveSafeInsertionPoint(doc, doc.getElementById('dt1'));
+    expect(dtPoint?.parent.id).toBe('m');
+    expect((dtPoint?.before as Element)?.id).toBe('after');
   });
 
   it('inserts node right at the resolved point via insertNodeAtPoint', () => {
