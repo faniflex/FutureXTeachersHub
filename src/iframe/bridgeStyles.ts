@@ -27,6 +27,14 @@ html[data-vhe-mode="edit"] audio:hover {
   background-color: rgba(37, 99, 235, 0.045) !important;
   border-radius: 4px;
 }
+html[data-vhe-mode="edit"] body :is(p,h1,h2,h3,h4,h5,h6,li,blockquote):empty {
+  min-height: 1.4em;
+}
+html[data-vhe-mode="edit"] body :is(p,h1,h2,h3,h4,h5,h6,li,blockquote).vhe-editing:empty::before {
+  content: "Type here…";
+  color: rgba(100, 116, 139, 0.55);
+  pointer-events: none;
+}
 .vhe-selected {
   outline: 2.5px solid #2563eb !important;
   outline-offset: 3px !important;

@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ImagePlus, Music2, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { useEditorStore } from '@/store/editorStore';
-import { useMediaPicker } from '@/components/media/MediaUploader';
 import { clamp } from '@/utils/domHelpers';
 import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
+import { AddBlockMenuItems } from './AddBlockMenuItems';
 
 interface FloatingBlockControlsProps {
   iframeRef: React.RefObject<HTMLIFrameElement>;
@@ -25,7 +25,6 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
   const zoom = useEditorStore((s) => s.zoom);
   const fitToWidth = useEditorStore((s) => s.fitToWidth);
 
-  const { openMediaPicker } = useMediaPicker();
   const { isMobile } = useResponsiveLayout();
 
   const [inlineMenuPos, setInlineMenuPos] = useState<{
@@ -57,7 +56,7 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
       const scale = fitToWidth ? 1 : zoom / 100;
 
       const menuW = 224;
-      const menuH = 148;
+      const menuH = 330;
       const rawX = frameBox.left + addMenuTarget.buttonRect.left * scale - menuW / 2 + 12;
       let rawY = frameBox.top + addMenuTarget.buttonRect.bottom * scale + 8;
 
@@ -132,8 +131,9 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
             className="fixed inset-0 z-40 bg-transparent"
           />
           <div
+            id="addMenu"
             role="menu"
-            aria-label="Insert media after block"
+            aria-label="Insert block or media after block"
             style={{
               transform: `translate3d(${inlineMenuPos.x}px, ${inlineMenuPos.y}px, 0)`,
             }}
@@ -152,42 +152,12 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <button
-              type="button"
+            <AddBlockMenuItems
+              targetBlockId={addMenuTarget.blockId}
+              showSubtitles
               role="menuitem"
-              onClick={() => {
-                const blockId = addMenuTarget.blockId;
-                setAddMenuTarget(null);
-                openMediaPicker({ kind: 'image', targetBlockId: blockId });
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent"
-            >
-              <ImagePlus className="h-4 w-4 text-primary" />
-              <div>
-                <div className="font-medium leading-tight">Add Image</div>
-                <div className="text-[11px] text-muted-foreground">
-                  Embedded as Base64
-                </div>
-              </div>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const blockId = addMenuTarget.blockId;
-                setAddMenuTarget(null);
-                openMediaPicker({ kind: 'audio', targetBlockId: blockId });
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent"
-            >
-              <Music2 className="h-4 w-4 text-primary" />
-              <div>
-                <div className="font-medium leading-tight">Add Audio</div>
-                <div className="text-[11px] text-muted-foreground">
-                  Embedded as Base64
-                </div>
-              </div>
-            </button>
+              onClose={() => setAddMenuTarget(null)}
+            />
           </div>
         </>
       )}
@@ -203,8 +173,8 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
             <PopoverTrigger asChild>
               <button
                 type="button"
-                aria-label={`Insert media after ${editingBlock.tagName.toLowerCase()} block`}
-                title="Insert image or audio after this block"
+                aria-label={`Insert block or media after ${editingBlock.tagName.toLowerCase()} block`}
+                title="Insert block, image, or audio after this block"
                 className="flex h-7 w-7 items-center justify-center rounded-full border border-primary/30 bg-primary text-primary-foreground shadow-md transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <Plus className="h-4 w-4" />
@@ -213,40 +183,16 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
             <PopoverContent
               align="end"
               side="bottom"
-              className="w-52 p-1.5"
+              className="w-56 p-1.5"
               onOpenAutoFocus={(e) => e.preventDefault()}
             >
               <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Insert after &lt;{editingBlock.tagName.toLowerCase()}&gt;
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingFabOpen(false);
-                  openMediaPicker({
-                    kind: 'image',
-                    targetBlockId: editingBlock.blockId,
-                  });
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent"
-              >
-                <ImagePlus className="h-4 w-4 text-primary" />
-                <span>Add Image</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingFabOpen(false);
-                  openMediaPicker({
-                    kind: 'audio',
-                    targetBlockId: editingBlock.blockId,
-                  });
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent"
-              >
-                <Music2 className="h-4 w-4 text-primary" />
-                <span>Add Audio</span>
-              </button>
+              <AddBlockMenuItems
+                targetBlockId={editingBlock.blockId}
+                onClose={() => setEditingFabOpen(false)}
+              />
             </PopoverContent>
           </Popover>
         </div>

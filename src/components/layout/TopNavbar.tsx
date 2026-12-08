@@ -4,17 +4,22 @@ import {
   Eye,
   FilePlus2,
   FolderOpen,
+  Heading2,
   ImagePlus,
+  List,
   MoreVertical,
   Music2,
   PanelRightOpen,
   Pencil,
+  Pilcrow,
+  Quote,
   Redo2,
   Sparkles,
   Undo2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import type { BlockKind } from '@/types/editor';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -66,12 +71,20 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const setMobileDrawerOpen = useEditorStore((s) => s.setMobileDrawerOpen);
   const setImportDialogOpen = useEditorStore((s) => s.setImportDialogOpen);
   const setExportDialogOpen = useEditorStore((s) => s.setExportDialogOpen);
+  const insertBlock = useEditorStore((s) => s.insertBlock);
 
   const { openHtmlPicker, openMediaPicker } = useMediaPicker();
   const { loadSampleNote } = useDocument();
   const { isMobile, isDesktop } = useResponsiveLayout();
 
   const hasDoc = Boolean(parsedDoc);
+
+  const handleInsertFromToolbar = (kind: BlockKind) => {
+    const currentSelected = useEditorStore.getState().selectedElement;
+    const targetBlockId =
+      currentSelected?.kind === 'text' ? currentSelected.blockId : null;
+    insertBlock(kind, { targetBlockId, fromToolbar: true });
+  };
 
   return (
     <header
@@ -260,8 +273,70 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         )}
       </div>
 
-      {/* Right: Quick media / Panel toggle / More options */}
+      {/* Right: Block insert buttons / Quick media / Panel toggle / More options */}
       <div className="flex items-center gap-1.5">
+        {!isMobile && (
+          <>
+            <div
+              role="group"
+              aria-label="Insert block"
+              className="flex items-center gap-1"
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!hasDoc}
+                    onClick={() => handleInsertFromToolbar('heading')}
+                    aria-label="Heading"
+                    className="h-8 gap-1 px-2 text-xs"
+                  >
+                    <Heading2 className="h-3.5 w-3.5 text-primary" />
+                    <span>Heading</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Insert heading after selected block</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!hasDoc}
+                    onClick={() => handleInsertFromToolbar('paragraph')}
+                    aria-label="Text"
+                    className="h-8 gap-1 px-2 text-xs"
+                  >
+                    <Pilcrow className="h-3.5 w-3.5 text-primary" />
+                    <span>Text</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Insert paragraph after selected block</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!hasDoc}
+                    onClick={() => handleInsertFromToolbar('list')}
+                    aria-label="List"
+                    className="h-8 gap-1 px-2 text-xs"
+                  >
+                    <List className="h-3.5 w-3.5 text-primary" />
+                    <span>List</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Insert bullet list after selected block</TooltipContent>
+              </Tooltip>
+            </div>
+            <Separator orientation="vertical" className="h-6" />
+          </>
+        )}
+
         {isDesktop && !isSidePanelOpen && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -294,6 +369,37 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             <DropdownMenuItem onClick={() => void loadSampleNote()}>
               <Sparkles className="h-4 w-4 text-primary" />
               Load Sample MathJax Notes
+            </DropdownMenuItem>
+
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Insert Block</DropdownMenuLabel>
+            <DropdownMenuItem
+              disabled={!hasDoc}
+              onClick={() => handleInsertFromToolbar('paragraph')}
+            >
+              <Pilcrow className="h-4 w-4" />
+              Text (Paragraph)
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!hasDoc}
+              onClick={() => handleInsertFromToolbar('heading')}
+            >
+              <Heading2 className="h-4 w-4" />
+              Heading
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!hasDoc}
+              onClick={() => handleInsertFromToolbar('list')}
+            >
+              <List className="h-4 w-4" />
+              Bullet List
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!hasDoc}
+              onClick={() => handleInsertFromToolbar('quote')}
+            >
+              <Quote className="h-4 w-4" />
+              Quote
             </DropdownMenuItem>
 
             <DropdownMenuSeparator />

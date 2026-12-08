@@ -1,5 +1,6 @@
 import type {
   ActiveFormatState,
+  BlockKind,
   DocumentStats,
   EditorMode,
   HoveredBlock,
@@ -21,6 +22,13 @@ export type ParentToIframeMessage =
       token: string;
       command: InlineFormatCommand;
       href?: string;
+    }
+  | {
+      type: 'VHE_INSERT_BLOCK';
+      token: string;
+      targetBlockId: string | null;
+      blockKind: BlockKind;
+      fromToolbar?: boolean;
     }
   | {
       type: 'VHE_INSERT_MEDIA';

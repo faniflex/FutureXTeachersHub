@@ -1,0 +1,308 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FloatingBlockControls } from '@/components/editor/FloatingBlockControls';
+import { TopNavbar } from '@/components/layout/TopNavbar';
+import { MediaUploaderProvider } from '@/components/media/MediaUploader';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { buildBridgeScript } from '@/iframe/bridgeScript';
+import { parseHtmlDocument } from '@/services/htmlParser';
+import { useEditorStore } from '@/store/editorStore';
+import { useHistoryStore } from '@/store/historyStore';
+
+describe('Block insertion UI & bridge behavior', () => {
+  beforeEach(() => {
+    useEditorStore.getState().clearDocument();
+    useEditorStore.getState().setBridgeSend(null);
+    useEditorStore.getState().setFocusIframe(null);
+    useHistoryStore.getState().clearHistory();
+  });
+
+  it('renders #addMenu with Paragraph, Heading, Bullet list, Quote, separator, Add image, Add audio', () => {
+    const parsedDoc = parseHtmlDocument(
+      '<!DOCTYPE html><html><head><title>Notes</title></head><body><p>Hello</p></body></html>',
+    );
+    useEditorStore.setState({
+      rawSourceHtml: '<!DOCTYPE html><html><body><p>Hello</p></body></html>',
+      parsedDoc,
+      mode: 'edit',
+      addMenuTarget: {
+        blockId: 'vhe_b_1',
+        tagName: 'P',
+        buttonRect: { left: 100, top: 80, width: 22, height: 22, right: 122, bottom: 102 },
+        openedAt: Date.now(),
+      },
+    });
+
+    const sendMock = vi.fn();
+    useEditorStore.getState().setBridgeSend(sendMock);
+
+    const fakeIframe = document.createElement('iframe');
+    vi.spyOn(fakeIframe, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 56,
+      right: 800,
+      bottom: 600,
+      width: 800,
+      height: 544,
+      x: 0,
+      y: 56,
+      toJSON: () => ({}),
+    });
+
+    const rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb) => {
+        cb(0);
+        return 1;
+      });
+
+    render(
+      <MediaUploaderProvider>
+        <FloatingBlockControls iframeRef={{ current: fakeIframe }} />
+      </MediaUploaderProvider>,
+    );
+
+    rafSpy.mockRestore();
+
+    const menu = document.getElementById('addMenu');
+    expect(menu).not.toBeNull();
+
+    const buttons = Array.from(menu!.querySelectorAll('[data-act]'));
+    expect(buttons.map((b) => b.getAttribute('data-act'))).toEqual([
+      'paragraph',
+      'heading',
+      'list',
+      'quote',
+      'image',
+      'audio',
+    ]);
+    expect(menu!.querySelector('[role="separator"]')).not.toBeNull();
+
+    fireEvent.click(menu!.querySelector('[data-act="quote"]')!);
+    expect(sendMock).toHaveBeenCalledWith({
+      type: 'VHE_INSERT_BLOCK',
+      targetBlockId: 'vhe_b_1',
+      blockKind: 'quote',
+      fromToolbar: false,
+    });
+  });
+
+  it('wires TopNavbar Heading, Text, List buttons, disables without doc, and switches Preview -> Edit on insert', () => {
+    const sendMock = vi.fn();
+    useEditorStore.getState().setBridgeSend(sendMock);
+
+    const renderNav = () =>
+      render(
+        <TooltipProvider>
+          <MediaUploaderProvider>
+            <TopNavbar
+              canUndo={false}
+              canRedo={false}
+              onUndo={vi.fn()}
+              onRedo={vi.fn()}
+            />
+          </MediaUploaderProvider>
+        </TooltipProvider>,
+      );
+
+    const { rerender } = renderNav();
+
+    const headingBtn = screen.getByRole('button', { name: 'Heading' });
+    const textBtn = screen.getByRole('button', { name: 'Text' });
+    const listBtn = screen.getByRole('button', { name: 'List' });
+
+    expect(headingBtn).toBeDisabled();
+    expect(textBtn).toBeDisabled();
+    expect(listBtn).toBeDisabled();
+
+    const parsedDoc = parseHtmlDocument(
+      '<!DOCTYPE html><html><head><title>Notes</title></head><body><p>Hello</p></body></html>',
+    );
+    act(() => {
+      useEditorStore.setState({
+        rawSourceHtml: '<!DOCTYPE html><html><body><p>Hello</p></body></html>',
+        parsedDoc,
+        mode: 'preview',
+        selectedElement: null,
+      });
+    });
+
+    rerender(
+      <TooltipProvider>
+        <MediaUploaderProvider>
+          <TopNavbar
+            canUndo={false}
+            canRedo={false}
+            onUndo={vi.fn()}
+            onRedo={vi.fn()}
+          />
+        </MediaUploaderProvider>
+      </TooltipProvider>,
+    );
+
+    expect(headingBtn).toBeEnabled();
+    expect(textBtn).toBeEnabled();
+    expect(listBtn).toBeEnabled();
+
+    fireEvent.click(headingBtn);
+
+    expect(useEditorStore.getState().mode).toBe('edit');
+    expect(sendMock).toHaveBeenNthCalledWith(1, {
+      type: 'VHE_SET_MODE',
+      mode: 'edit',
+    });
+    expect(sendMock).toHaveBeenNthCalledWith(2, {
+      type: 'VHE_INSERT_BLOCK',
+      targetBlockId: null,
+      blockKind: 'heading',
+      fromToolbar: true,
+    });
+
+    // When a text block is selected, toolbar buttons anchor to that blockId
+    sendMock.mockClear();
+    act(() => {
+      useEditorStore.setState({
+        selectedElement: {
+          kind: 'text',
+          blockId: 'vhe_b_9',
+          tagName: 'P',
+          rect: { left: 0, top: 0, width: 100, height: 20, right: 100, bottom: 20 },
+          selectionRect: null,
+          hasTextSelection: false,
+          formats: {
+            bold: false,
+            italic: false,
+            underline: false,
+            subscript: false,
+            superscript: false,
+            link: false,
+            linkHref: null,
+          },
+          isEditing: true,
+        },
+      });
+    });
+
+    fireEvent.click(listBtn);
+    expect(sendMock).toHaveBeenCalledWith({
+      type: 'VHE_INSERT_BLOCK',
+      targetBlockId: 'vhe_b_9',
+      blockKind: 'list',
+      fromToolbar: true,
+    });
+  });
+
+  it('executes bridgeScript insertBlock immediately after anchor, lifts out of lists, stays in cells, commits history, re-injects +, and sets caret at start', () => {
+    document.body.innerHTML =
+      '<p id="p1">First</p><ul id="u1"><li id="li1">Item 1</li><li id="li2">Item 2</li></ul><table><tbody><tr><td id="td1">Cell</td></tr></tbody></table><p id="p2">Last</p>';
+
+    const posted: Array<Record<string, unknown>> = [];
+    const fakePort = {
+      postMessage: (msg: Record<string, unknown>) => posted.push(msg),
+      start: vi.fn(),
+      onmessage: null as ((ev: { data: unknown }) => void) | null,
+    };
+
+    const addListenerSpy = vi.spyOn(window, 'addEventListener');
+    const script = buildBridgeScript('tok-test', 'edit');
+    // eslint-disable-next-line no-new-func
+    new Function(script)();
+
+    const handshakeCalls = addListenerSpy.mock.calls.filter(
+      (c) => c[0] === 'message',
+    );
+    const onHandshake = handshakeCalls[handshakeCalls.length - 1]?.[1] as (
+      ev: MessageEvent,
+    ) => void;
+    addListenerSpy.mockRestore();
+
+    onHandshake({
+      source: window.parent,
+      data: { type: 'VHE_INIT_PORT', token: 'tok-test' },
+      ports: [fakePort],
+    } as unknown as MessageEvent);
+
+    const p1 = document.getElementById('p1')!;
+    const p1BlockId = p1.getAttribute('data-vhe-block-id')!;
+    expect(p1BlockId).toBeTruthy();
+
+    posted.length = 0;
+
+    // 1. Insert heading immediately after p1
+    fakePort.onmessage!({
+      data: {
+        type: 'VHE_INSERT_BLOCK',
+        token: 'tok-test',
+        targetBlockId: p1BlockId,
+        blockKind: 'heading',
+      },
+    });
+
+    const afterP1 = p1.nextElementSibling!;
+    expect(afterP1.tagName).toBe('H2');
+    expect(afterP1.getAttribute('contenteditable')).toBe('true');
+    expect(afterP1.classList.contains('vhe-editing')).toBe(true);
+    expect(p1.querySelector('.vhe-inline-add')).not.toBeNull();
+    expect(posted.some((m) => m.type === 'VHE_DOCUMENT_COMMIT')).toBe(true);
+
+    const sel = window.getSelection();
+    expect(sel?.rangeCount).toBeGreaterThan(0);
+    expect(sel?.getRangeAt(0).collapsed).toBe(true);
+    expect(sel?.getRangeAt(0).startContainer).toBe(afterP1);
+    expect(sel?.getRangeAt(0).startOffset).toBe(0);
+
+    // 2. Insert bullet list from inside li1 -> lifted after enclosing ul#u1
+    const li1 = document.getElementById('li1')!;
+    const li1BlockId = li1.getAttribute('data-vhe-block-id')!;
+    fakePort.onmessage!({
+      data: {
+        type: 'VHE_INSERT_BLOCK',
+        token: 'tok-test',
+        targetBlockId: li1BlockId,
+        blockKind: 'list',
+      },
+    });
+
+    const u1 = document.getElementById('u1')!;
+    const insertedList = u1.nextElementSibling!;
+    expect(insertedList.tagName).toBe('UL');
+    const insertedLi = insertedList.querySelector('li')!;
+    expect(insertedLi.getAttribute('contenteditable')).toBe('true');
+
+    // 3. Insert paragraph from inside td1 -> stays inside td1
+    const td1 = document.getElementById('td1')!;
+    td1.setAttribute('data-vhe-block-id', 'td_anchor');
+    fakePort.onmessage!({
+      data: {
+        type: 'VHE_INSERT_BLOCK',
+        token: 'tok-test',
+        targetBlockId: 'td_anchor',
+        blockKind: 'paragraph',
+      },
+    });
+    expect(td1.querySelector('p')).not.toBeNull();
+    expect(td1.querySelector('p')?.getAttribute('contenteditable')).toBe('true');
+
+    // 4. Toolbar insert with no selection -> appends quote at end of body
+    fakePort.onmessage!({
+      data: {
+        type: 'VHE_CLEAR_SELECTION',
+        token: 'tok-test',
+      },
+    });
+    fakePort.onmessage!({
+      data: {
+        type: 'VHE_INSERT_BLOCK',
+        token: 'tok-test',
+        targetBlockId: null,
+        blockKind: 'quote',
+        fromToolbar: true,
+      },
+    });
+    const lastBlock = Array.from(document.body.children).filter(
+      (el) => !el.hasAttribute('data-vhe-internal'),
+    ).pop();
+    expect(lastBlock?.tagName).toBe('BLOCKQUOTE');
+    expect(lastBlock?.getAttribute('contenteditable')).toBe('true');
+  });
+});

@@ -1,5 +1,7 @@
 export type EditorMode = 'edit' | 'preview';
 
+export type BlockKind = 'paragraph' | 'heading' | 'list' | 'quote';
+
 export type MediaKind = 'image' | 'audio';
 
 export type ImageAlignment = 'left' | 'center' | 'right';

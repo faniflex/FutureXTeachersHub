@@ -59,6 +59,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
   const setHoveredBlock = useEditorStore((s) => s.setHoveredBlock);
   const setAddMenuTarget = useEditorStore((s) => s.setAddMenuTarget);
   const setBridgeSend = useEditorStore((s) => s.setBridgeSend);
+  const setFocusIframe = useEditorStore((s) => s.setFocusIframe);
   const setDirty = useEditorStore((s) => s.setDirty);
   const setExportDialogOpen = useEditorStore((s) => s.setExportDialogOpen);
 
@@ -176,9 +177,11 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
     });
 
     setBridgeSend(connection.send);
+    setFocusIframe(() => iframeRef.current?.focus());
     return () => {
       connection.destroy();
       setBridgeSend(null);
+      setFocusIframe(null);
     };
   }, [
     iframeRef,
@@ -187,6 +190,7 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
     initHistory,
     pushSnapshot,
     setBridgeSend,
+    setFocusIframe,
     setDirty,
     setExportDialogOpen,
     setAddMenuTarget,

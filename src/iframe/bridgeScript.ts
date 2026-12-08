@@ -198,8 +198,8 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       btn.setAttribute('contenteditable', 'false');
       btn.setAttribute('data-vhe-internal', 'add-btn');
       btn.setAttribute('tabindex', '-1');
-      btn.setAttribute('title', 'Insert image or audio after this block');
-      btn.setAttribute('aria-label', 'Insert image or audio after this ' + block.tagName.toLowerCase());
+      btn.setAttribute('title', 'Insert block or media after this block');
+      btn.setAttribute('aria-label', 'Insert block or media after this ' + block.tagName.toLowerCase());
       btn.textContent = '+';
       block.appendChild(btn);
     });
@@ -577,42 +577,78 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     });
   }
 
-  function resolveInsertionPoint(startEl) {
+  function focusCaretAtStart(el) {
+    if (!el || !el.isConnected) return;
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    var sel = window.getSelection();
+    if (!sel) return;
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function resolveInsertionPoint(startEl, liftOutOfList) {
     var node = (startEl && startEl.nodeType === 1 && document.body.contains(startEl)) ? startEl : document.body;
     var wrap = node.closest ? node.closest('[data-vhe-wrap],[data-vne-wrap]') : null;
     if (wrap) node = wrap;
 
-    var guard = 0;
-    while (node && node !== document.body && INLINE_TAGS.has(node.tagName) && guard++ < 100) {
-      node = node.parentElement;
-    }
-    if (!node) node = document.body;
-
-    var tag = node.tagName;
     var parent = null, before = null;
 
-    if (node === document.body) {
-      parent = document.body;
-      before = null;
-    } else if (tag === 'LI' || tag === 'TD' || tag === 'TH' || tag === 'DD') {
-      // Insert inside this specific list item / table cell right at the '+' button
-      parent = node;
-      before = null;
-    } else if (tag === 'DT') {
+    if (node.tagName === 'IMG' || node.tagName === 'AUDIO') {
       parent = node.parentElement;
       before = node.nextSibling;
-      if (parent && parent.tagName === 'DL') {
-        var dl = parent;
-        parent = dl.parentElement;
-        before = dl.nextSibling;
-      }
-    } else if (tag === 'TR' || tag === 'THEAD' || tag === 'TBODY' || tag === 'TFOOT' || tag === 'CAPTION') {
-      var table = node.closest('table');
-      if (table) { parent = table.parentElement; before = table.nextSibling; }
     } else {
-      // Insert immediately after the clicked block (before its nextSibling)
-      parent = node.parentElement;
-      before = node.nextSibling;
+      var guard = 0;
+      while (node && node !== document.body && INLINE_TAGS.has(node.tagName) && guard++ < 100) {
+        node = node.parentElement;
+      }
+      if (!node) node = document.body;
+
+      var tag = node.tagName;
+
+      if (node === document.body) {
+        parent = document.body;
+        before = null;
+      } else if (tag === 'LI' || tag === 'TD' || tag === 'TH' || tag === 'CAPTION' || tag === 'DD') {
+        // Insert inside this specific list item / table cell right at the '+' button
+        parent = node;
+        before = null;
+      } else if (tag === 'DT') {
+        parent = node.parentElement;
+        before = node.nextSibling;
+        if (parent && parent.tagName === 'DL') {
+          var dl = parent;
+          parent = dl.parentElement;
+          before = dl.nextSibling;
+        }
+      } else if (tag === 'TR' || tag === 'THEAD' || tag === 'TBODY' || tag === 'TFOOT') {
+        var table = node.closest('table');
+        if (table) { parent = table.parentElement; before = table.nextSibling; }
+      } else {
+        // Insert immediately after the clicked block (before its nextSibling)
+        parent = node.parentElement;
+        before = node.nextSibling;
+      }
+    }
+
+    if (liftOutOfList && parent) {
+      var cur = parent;
+      var guardList = 0;
+      while (cur && cur !== document.body && guardList++ < 100) {
+        if (cur.tagName === 'TD' || cur.tagName === 'TH' || cur.tagName === 'CAPTION') {
+          break;
+        }
+        if (cur.tagName === 'UL' || cur.tagName === 'OL' || cur.tagName === 'MENU') {
+          if (cur.parentElement) {
+            parent = cur.parentElement;
+            before = cur.nextSibling;
+          }
+          break;
+        }
+        cur = cur.parentElement;
+      }
     }
 
     var guard2 = 0;
@@ -624,12 +660,77 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     return { parent: parent, before: before };
   }
 
+  function insertNodeAtPoint(point, node) {
+    if (!point || !point.parent) return false;
+    if (point.before && point.before.parentNode === point.parent) {
+      point.parent.insertBefore(node, point.before);
+    } else {
+      point.parent.appendChild(node);
+    }
+    return true;
+  }
+
+  function createBlockElement(kind) {
+    var rootEl = null;
+    var editTarget = null;
+    if (kind === 'heading') {
+      rootEl = document.createElement('h2');
+      editTarget = rootEl;
+    } else if (kind === 'list') {
+      rootEl = document.createElement('ul');
+      var li = document.createElement('li');
+      rootEl.appendChild(li);
+      editTarget = li;
+    } else if (kind === 'quote') {
+      rootEl = document.createElement('blockquote');
+      editTarget = rootEl;
+    } else {
+      rootEl = document.createElement('p');
+      editTarget = rootEl;
+    }
+    return { rootEl: rootEl, editTarget: editTarget };
+  }
+
+  function insertBlock(kind, targetBlockId, fromToolbar) {
+    if (mode !== 'edit') {
+      mode = 'edit';
+      document.documentElement.setAttribute('data-vhe-mode', 'edit');
+    }
+    var prevSelectedMedia = selectedMediaEl;
+    finishEditing(false);
+
+    var anchor = null;
+    if (targetBlockId) {
+      anchor = document.querySelector('[data-vhe-block-id="' + targetBlockId + '"]');
+    } else if (fromToolbar) {
+      anchor = prevSelectedMedia || null;
+    } else {
+      anchor = prevSelectedMedia || hoveredBlockEl || lastAnchorBlockEl;
+    }
+
+    var point = resolveInsertionPoint(anchor, true);
+    if (!point || !point.parent) {
+      post({ type: 'VHE_ERROR', message: 'Could not find a valid container for this block.' });
+      return;
+    }
+
+    var created = createBlockElement(kind);
+    if (!insertNodeAtPoint(point, created.rootEl)) return;
+
+    ensureBlockId(created.editTarget);
+    try { created.rootEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+    injectInlineAddButtons();
+    commitDocument('text');
+    startEditing(created.editTarget);
+    focusCaretAtStart(created.editTarget);
+  }
+
   function insertMedia(targetBlockId, mediaKind, dataUrl) {
     finishEditing(false);
     var anchor = targetBlockId
       ? document.querySelector('[data-vhe-block-id="' + targetBlockId + '"]')
       : (selectedMediaEl || hoveredBlockEl || lastAnchorBlockEl);
-    var point = resolveInsertionPoint(anchor);
+    var point = resolveInsertionPoint(anchor, false);
     if (!point || !point.parent) {
       post({ type: 'VHE_ERROR', message: 'Could not find a valid container for this media.' });
       return;
@@ -649,11 +750,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       mediaNode.style.maxWidth = '100%';
     }
 
-    if (point.before && point.before.parentNode === point.parent) {
-      point.parent.insertBefore(mediaNode, point.before);
-    } else {
-      point.parent.appendChild(mediaNode);
-    }
+    insertNodeAtPoint(point, mediaNode);
 
     try { mediaNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
     injectInlineAddButtons();
@@ -740,6 +837,10 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       }
       case 'VHE_APPLY_FORMAT': {
         applyInlineFormat(msg.command, msg.href);
+        break;
+      }
+      case 'VHE_INSERT_BLOCK': {
+        insertBlock(msg.blockKind, msg.targetBlockId, msg.fromToolbar);
         break;
       }
       case 'VHE_INSERT_MEDIA': {

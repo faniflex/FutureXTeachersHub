@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type {
+  BlockKind,
   DocumentStats,
   EditorMode,
   HoveredBlock,
@@ -39,6 +40,7 @@ interface EditorState {
   isDirty: boolean;
   iframeRevision: number;
   bridgeSend: BridgeSender | null;
+  focusIframe: (() => void) | null;
 
   setDocument: (params: {
     rawSourceHtml: string;
@@ -63,7 +65,12 @@ interface EditorState {
   setLoading: (loading: boolean) => void;
   setDirty: (dirty: boolean) => void;
   setBridgeSend: (sender: BridgeSender | null) => void;
+  setFocusIframe: (focusFn: (() => void) | null) => void;
   sendToIframe: (msg: ParentCommand) => void;
+  insertBlock: (
+    kind: BlockKind,
+    options?: { targetBlockId?: string | null; fromToolbar?: boolean },
+  ) => void;
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -87,6 +94,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   isDirty: false,
   iframeRevision: 0,
   bridgeSend: null,
+  focusIframe: null,
 
   setDocument: ({ rawSourceHtml, parsedDoc, filename }) =>
     set((state) => ({
@@ -165,7 +173,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setBridgeSend: (bridgeSend) => set({ bridgeSend }),
 
+  setFocusIframe: (focusIframe) => set({ focusIframe }),
+
   sendToIframe: (msg) => {
     get().bridgeSend?.(msg);
+  },
+
+  insertBlock: (kind, options) => {
+    const state = get();
+    if (!state.parsedDoc) return;
+    const targetBlockId = options?.targetBlockId ?? null;
+    const fromToolbar = options?.fromToolbar ?? false;
+    if (state.mode !== 'edit') {
+      state.setMode('edit');
+    }
+    state.setAddMenuTarget(null);
+    state.bridgeSend?.({
+      type: 'VHE_INSERT_BLOCK',
+      targetBlockId,
+      blockKind: kind,
+      fromToolbar,
+    });
+    state.focusIframe?.();
   },
 }));
