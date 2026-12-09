@@ -558,8 +558,8 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       btn.style.display = 'none';
       return;
     }
-    var top = Math.max(4, Math.min(window.innerHeight - 28, r.top - 9));
-    var left = Math.max(4, Math.min(window.innerWidth - 28, r.right - 12));
+    var top = Math.max(6, Math.min(window.innerHeight - 28, r.top - 9));
+    var left = Math.max(6, Math.min(window.innerWidth - 28, r.right - 20));
     btn.style.display = 'flex';
     btn.style.top = top + 'px';
     btn.style.left = left + 'px';

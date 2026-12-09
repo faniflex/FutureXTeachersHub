@@ -111,12 +111,12 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
       }
 
       const x = clamp(
-        absRight - 10,
+        absRight - 30,
         frameBox.left + 8,
-        Math.min(frameBox.right - 34, window.innerWidth - 38),
+        Math.min(frameBox.right - 36, window.innerWidth - 38),
       );
       const y = clamp(
-        absTop + Math.min(4, Math.max(0, (absBottom - absTop) / 2 - 14)),
+        Math.max(absBottom - 14, absTop + 20),
         Math.max(58, frameBox.top + 4),
         Math.min(frameBox.bottom - 34, window.innerHeight - 40),
       );
