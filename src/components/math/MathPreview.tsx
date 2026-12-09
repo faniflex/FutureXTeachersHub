@@ -63,7 +63,7 @@ const MathPreviewInner: React.FC<MathPreviewProps> = ({
   const hasLatex = latex.trim().length > 0;
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border bg-card/80 p-4 shadow-sm">
+    <div className="flex flex-col rounded-2xl border bg-card/80 p-3.5 shadow-sm sm:p-4 lg:h-full">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Eye className="h-4 w-4 text-[#0066FF] dark:text-[#38BDF8]" />
@@ -78,7 +78,7 @@ const MathPreviewInner: React.FC<MathPreviewProps> = ({
 
       <div
         className={cn(
-          'relative flex min-h-[140px] flex-1 items-center justify-center overflow-x-auto rounded-xl border p-4 transition-colors',
+          'relative flex min-h-[112px] items-center justify-center overflow-x-auto overflow-y-hidden rounded-xl border p-4 transition-colors sm:min-h-[140px] lg:flex-1',
           compileError && hasLatex
             ? 'border-rose-400/60 bg-rose-50/60 dark:border-rose-500/40 dark:bg-rose-950/20'
             : 'border-border/80 bg-white text-slate-900',

@@ -75,7 +75,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
   const { openHtmlPicker, openMediaPicker } = useMediaPicker();
   const { createBlankLesson } = useDocument();
-  const { isMobile, isDesktop } = useResponsiveLayout();
+  const { isMobile, isTablet, isDesktop } = useResponsiveLayout();
 
   const hasDoc = Boolean(parsedDoc);
 
@@ -138,7 +138,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 rounded-lg"
+                className="h-9 w-9 rounded-lg md:h-8 md:w-8"
                 disabled={!canUndo}
                 onClick={onUndo}
                 aria-label="Undo"
@@ -154,7 +154,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 rounded-lg"
+                className="h-9 w-9 rounded-lg md:h-8 md:w-8"
                 disabled={!canRedo}
                 onClick={onRedo}
                 aria-label="Redo"
@@ -284,7 +284,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               </Tooltip>
             </div>
 
-            <div className="hidden items-center gap-1 rounded-xl border bg-muted/35 p-0.5 lg:flex">
+            <div className="hidden items-center gap-1 rounded-xl border bg-muted/35 p-0.5 md:flex">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -402,13 +402,15 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           </div>
         )}
 
-        {isDesktop && !isSidePanelOpen && (
+        {((isDesktop && !isSidePanelOpen) || isTablet) && (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setSidePanelOpen(true)}
+                onClick={() =>
+                  isTablet ? setMobileDrawerOpen(true) : setSidePanelOpen(true)
+                }
                 aria-label="Open inspector panel"
               >
                 <PanelRightOpen className="h-3.5 w-3.5" />
@@ -424,7 +426,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-lg"
+              className="h-9 w-9 rounded-lg md:h-8 md:w-8"
               aria-label="More editor actions"
             >
               <MoreVertical className="h-4 w-4" />

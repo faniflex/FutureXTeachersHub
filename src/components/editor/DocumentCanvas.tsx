@@ -64,8 +64,10 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
       onDrop={handleDrop}
       onClick={handleBackdropClick}
       className={cn(
-        'relative flex-1 overflow-auto bg-slate-100/90 transition-colors dark:bg-[#081426]',
-        isMobile ? 'p-0 pb-20' : 'p-4 md:p-6 lg:p-8',
+        'relative flex-1 touch-pan-x touch-pan-y overflow-auto bg-slate-100/90 transition-colors dark:bg-[#081426]',
+        isMobile
+          ? 'p-0 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
+          : 'p-4 md:p-6 lg:p-8',
       )}
     >
       {isDraggingOver && (

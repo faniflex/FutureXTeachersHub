@@ -63,6 +63,7 @@
   body,
   #root {
     height: 100%;
+    height: 100dvh;
     overflow: hidden;
     overscroll-behavior-y: contain;
   }
@@ -83,6 +84,7 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none;
     user-select: none;
+    touch-action: manipulation;
   }
 
   input,

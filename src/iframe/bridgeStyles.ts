@@ -138,6 +138,18 @@ mjx-container[jax="SVG"] > svg {
     font-size: 18px !important;
     opacity: 0.78 !important;
   }
+  #vhe-resize-box .vhe-handle {
+    width: 20px;
+    height: 20px;
+  }
+  #vhe-resize-box .vhe-handle[data-corner="se"] {
+    right: -10px;
+    bottom: -10px;
+  }
+  #vhe-resize-box .vhe-handle[data-corner="sw"] {
+    left: -10px;
+    bottom: -10px;
+  }
 }
 
 #vhe-block-delete-btn {

@@ -63,8 +63,8 @@ export const MathNodeToolbar: React.FC<MathNodeToolbarProps> = ({
 
   if (isMobile) {
     return (
-      <div className="fixed inset-x-2 bottom-16 z-40 flex justify-center">
-        {bar}
+      <div className="fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-40 flex justify-center">
+        <div className="max-w-[calc(100vw-1rem)] overflow-x-auto">{bar}</div>
       </div>
     );
   }

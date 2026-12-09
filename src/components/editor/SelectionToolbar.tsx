@@ -29,6 +29,8 @@ export const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   iframeRef,
 }) => {
   const mode = useEditorStore((s) => s.mode);
+  const activeSection = useEditorStore((s) => s.activeSection);
+  const isEquationBuilderOpen = useEditorStore((s) => s.isEquationBuilderOpen);
   const selectedElement = useEditorStore((s) => s.selectedElement);
   const zoom = useEditorStore((s) => s.zoom);
   const fitToWidth = useEditorStore((s) => s.fitToWidth);
@@ -39,7 +41,10 @@ export const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   const [linkUrl, setLinkUrl] = useState('https://');
 
   const isTextActive =
-    mode === 'edit' && selectedElement?.kind === 'text';
+    activeSection === 'editor' &&
+    !isEquationBuilderOpen &&
+    mode === 'edit' &&
+    selectedElement?.kind === 'text';
 
   const anchorRect =
     isTextActive && selectedElement.kind === 'text'
@@ -209,8 +214,10 @@ export const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
 
   if (isMobile) {
     return (
-      <div className="fixed inset-x-2 bottom-16 z-40 flex justify-center">
-        <div className="max-w-full overflow-x-auto">{toolbarContent}</div>
+      <div className="fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-40 flex justify-center">
+        <div className="max-w-[calc(100vw-1rem)] overflow-x-auto">
+          {toolbarContent}
+        </div>
       </div>
     );
   }

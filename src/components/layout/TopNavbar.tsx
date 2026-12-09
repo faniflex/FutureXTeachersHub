@@ -20,7 +20,7 @@ export const TopNavbar: React.FC = () => {
   return (
     <header
       role="banner"
-      className="fx-glass fx-wco-header sticky top-0 z-30 flex shrink-0 items-center justify-between gap-3 px-3 sm:px-5"
+      className="fx-glass fx-wco-header sticky top-0 z-30 flex shrink-0 items-center justify-between gap-2 px-2.5 sm:gap-3 sm:px-5"
     >
       {/* Element 1: Logo + App Name */}
       <button
@@ -38,7 +38,7 @@ export const TopNavbar: React.FC = () => {
       <div className="flex min-w-0 flex-1 justify-center">
         {parsedDoc && (
           <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#0066FF]/25 bg-[#0066FF]/10 px-3 py-1 text-xs font-medium text-[#0066FF] dark:border-[#38BDF8]/30 dark:bg-[#38BDF8]/10 dark:text-[#38BDF8]">
-            <span className="max-w-[180px] truncate sm:max-w-[260px]">
+            <span className="max-w-[115px] truncate sm:max-w-[200px] md:max-w-[260px]">
               {filename}
             </span>
             {isDirty && (

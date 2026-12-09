@@ -97,7 +97,7 @@ export const EditorWorkspace: React.FC = () => {
             {isEquationBuilderOpen && parsedDoc && (
               <section
                 aria-label="Integrated Math Equation Builder"
-                className="z-20 max-h-[58vh] shrink-0 overflow-y-auto border-t border-border bg-card/95 px-4 py-4 shadow-[0_-12px_32px_-12px_rgba(8,20,38,0.28)] backdrop-blur-md sm:px-6 animate-fx-fade-up"
+                className="z-20 max-h-[calc(100dvh-10.5rem)] shrink-0 overflow-y-auto border-t border-border bg-card/95 px-3 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] pt-4 shadow-[0_-12px_32px_-12px_rgba(8,20,38,0.28)] backdrop-blur-md sm:px-6 md:max-h-[58vh] md:pb-4 animate-fx-fade-up"
               >
                 <div className="mx-auto max-w-5xl">
                   <EquationBuilderTab
@@ -115,14 +115,18 @@ export const EditorWorkspace: React.FC = () => {
         <AppFooter />
       </div>
 
-      {/* Floating contextual controls rendered only when Note Editor is active */}
+      {/* Floating contextual controls rendered only when Note Editor is active and Equation Builder is closed */}
       {isEditorActive && (
         <>
-          <FloatingBlockControls iframeRef={iframeRef} />
-          <SelectionToolbar iframeRef={iframeRef} />
-          <MathNodeToolbar iframeRef={iframeRef} />
-          <ImageToolbar iframeRef={iframeRef} />
-          <AudioToolbar iframeRef={iframeRef} />
+          {!isEquationBuilderOpen && (
+            <>
+              <FloatingBlockControls iframeRef={iframeRef} />
+              <SelectionToolbar iframeRef={iframeRef} />
+              <MathNodeToolbar iframeRef={iframeRef} />
+              <ImageToolbar iframeRef={iframeRef} />
+              <AudioToolbar iframeRef={iframeRef} />
+            </>
+          )}
           <MobileBottomBar />
         </>
       )}

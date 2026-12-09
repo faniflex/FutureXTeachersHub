@@ -116,7 +116,7 @@ export const AddBlockMenuItems: React.FC<AddBlockMenuItemsProps> = ({
             onClick={() => handleAction(act)}
             className={cn(
               'flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors hover:bg-accent',
-              showSubtitles ? 'py-1.5' : 'py-2',
+              showSubtitles ? 'py-2 sm:py-1.5' : 'py-2.5 sm:py-2',
             )}
           >
             <Icon className="h-4 w-4 shrink-0 text-primary" />
@@ -144,7 +144,7 @@ export const AddBlockMenuItems: React.FC<AddBlockMenuItemsProps> = ({
             onClick={() => handleAction(act)}
             className={cn(
               'flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors hover:bg-accent',
-              showSubtitles ? 'py-1.5' : 'py-2',
+              showSubtitles ? 'py-2 sm:py-1.5' : 'py-2.5 sm:py-2',
             )}
           >
             <Icon className="h-4 w-4 shrink-0 text-primary" />

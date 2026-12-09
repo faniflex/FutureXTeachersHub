@@ -68,19 +68,24 @@ export const FloatingBlockControls: React.FC<FloatingBlockControlsProps> = ({
       const rawX = frameBox.left + addMenuTarget.buttonRect.left * scale - menuW / 2 + 12;
       let rawY = frameBox.top + addMenuTarget.buttonRect.bottom * scale + 8;
 
-      if (rawY + menuH > window.innerHeight - 16) {
+      const bottomReserve = isMobile ? 76 : 16;
+      if (rawY + menuH > window.innerHeight - bottomReserve) {
         rawY = frameBox.top + addMenuTarget.buttonRect.top * scale - menuH - 8;
       }
 
       setInlineMenuPos({
         x: clamp(rawX, 10, Math.max(10, window.innerWidth - menuW - 10)),
-        y: clamp(rawY, 60, Math.max(60, window.innerHeight - menuH - 12)),
+        y: clamp(
+          rawY,
+          60,
+          Math.max(60, window.innerHeight - menuH - (isMobile ? 72 : 12)),
+        ),
       });
     };
 
     const raf = requestAnimationFrame(computePos);
     return () => cancelAnimationFrame(raf);
-  }, [addMenuTarget, fitToWidth, iframeRef, mode, parsedDoc, zoom]);
+  }, [addMenuTarget, fitToWidth, iframeRef, isMobile, mode, parsedDoc, zoom]);
 
   // Also show a floating (+) button next to the actively edited block while its inline (+) is hidden
   const editingBlock =
