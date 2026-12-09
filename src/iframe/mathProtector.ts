@@ -25,7 +25,9 @@ export function isInsideMathContainer(node: Node | null): boolean {
         tag === 'MJX-CONTAINER' ||
         tag === 'MJX-ASSISTIVE-MML' ||
         tag === 'MATH' ||
-        el.hasAttribute('data-vhe-math-raw')
+        el.hasAttribute('data-vhe-math-raw') ||
+        el.hasAttribute('data-math-type') ||
+        el.classList.contains('fx-math-node')
       ) {
         return true;
       }
@@ -53,7 +55,7 @@ export function protectRawMathInElement(root: Element): number {
 
   // Mark rendered MathJax containers non-editable
   root
-    .querySelectorAll('mjx-container, .MathJax, .MathJax_Display, .MathJax_SVG')
+    .querySelectorAll('mjx-container, .fx-math-node, .MathJax, .MathJax_Display, .MathJax_SVG')
     .forEach((mjx) => {
       mjx.setAttribute('contenteditable', 'false');
     });
@@ -62,7 +64,12 @@ export function protectRawMathInElement(root: Element): number {
     acceptNode(node) {
       let p = node.parentElement;
       while (p && p !== root.parentElement) {
-        if (SKIP_MATH_TAGS.has(p.tagName) || p.hasAttribute('data-vhe-math-raw')) {
+        if (
+          SKIP_MATH_TAGS.has(p.tagName) ||
+          p.hasAttribute('data-vhe-math-raw') ||
+          p.hasAttribute('data-math-type') ||
+          p.classList.contains('fx-math-node')
+        ) {
           return NodeFilter.FILTER_REJECT;
         }
         p = p.parentElement;

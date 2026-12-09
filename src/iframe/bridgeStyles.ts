@@ -11,6 +11,12 @@ html[data-vhe-mode="edit"] body :is(p,h1,h2,h3,h4,h5,h6,li,td,th,blockquote,figc
 html[data-vhe-mode="edit"] a {
   cursor: text;
 }
+body img {
+  max-width: 100%;
+  height: auto;
+  image-rendering: auto;
+  -ms-interpolation-mode: bicubic;
+}
 html[data-vhe-mode="edit"] img,
 html[data-vhe-mode="edit"] audio,
 html[data-vhe-mode="edit"] video {
@@ -50,6 +56,39 @@ html[data-vhe-mode="edit"] [data-vhe-math-raw="true"] {
   border-radius: 3px;
   padding: 0 2px;
   user-select: all;
+}
+.fx-math-node {
+  border-radius: 6px;
+  transition: outline-color 0.14s ease, background-color 0.14s ease;
+}
+.fx-math-node[data-math-mode="display"] {
+  display: block;
+  text-align: center;
+  margin: 14px 0;
+}
+.fx-math-node[data-math-mode="inline"] {
+  display: inline-block;
+  vertical-align: middle;
+}
+html[data-vhe-mode="edit"] .fx-math-node {
+  cursor: pointer !important;
+}
+html[data-vhe-mode="edit"] .fx-math-node:hover {
+  outline: 1.5px dashed rgba(0, 102, 255, 0.55);
+  outline-offset: 3px;
+  background: rgba(0, 102, 255, 0.05);
+}
+mjx-container[jax="SVG"] {
+  direction: ltr;
+  display: inline-block;
+}
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 0.4em 0;
+}
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
 }
 
 /* WordPress-style interactive inline + button at the end of paragraphs, headings, lists, blockquotes */

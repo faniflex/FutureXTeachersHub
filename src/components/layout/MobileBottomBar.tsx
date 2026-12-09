@@ -76,7 +76,7 @@ export const MobileBottomBar: React.FC = () => {
         className="flex min-w-[72px] flex-col items-center justify-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium text-foreground"
       >
         <SlidersHorizontal className="h-4 w-4" />
-        <span>Settings</span>
+        <span>Media</span>
       </button>
     </nav>
   );

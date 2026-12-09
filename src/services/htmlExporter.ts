@@ -15,6 +15,7 @@ const EDITOR_ONLY_CLASSES = new Set([
 const EDITOR_ONLY_ATTRS = new Set([
   'data-vhe-block-id',
   'data-vhe-media-id',
+  'data-vhe-math-id',
   'data-vhe-math-raw',
   'data-vhe-internal',
   'data-vhe-active',

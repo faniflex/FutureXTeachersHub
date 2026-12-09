@@ -1,6 +1,6 @@
 export type EditorMode = 'edit' | 'preview';
 
-export type WorkspaceSection = 'editor' | 'math' | 'settings';
+export type WorkspaceSection = 'editor' | 'math';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -111,10 +111,27 @@ export interface SelectedAudioElement {
   rect: Rect;
 }
 
+export type MathPlacementMode = 'cursor' | 'above' | 'below' | 'replace';
+
+export interface PendingMathEdit {
+  mathId?: string | null;
+  latex: string;
+  displayMode: 'inline' | 'display';
+}
+
+export interface SelectedMathElement {
+  kind: 'math';
+  mathId: string;
+  latex: string;
+  displayMode: 'inline' | 'display';
+  rect: Rect;
+}
+
 export type SelectedElement =
   | SelectedTextBlock
   | SelectedImageElement
-  | SelectedAudioElement;
+  | SelectedAudioElement
+  | SelectedMathElement;
 
 export interface HoveredBlock {
   blockId: string;

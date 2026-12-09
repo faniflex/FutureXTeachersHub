@@ -6,6 +6,7 @@ import {
   Music2,
   Pilcrow,
   Quote,
+  Sigma,
 } from 'lucide-react';
 import { useMediaPicker } from '@/components/media/MediaUploader';
 import { useEditorStore } from '@/store/editorStore';
@@ -84,6 +85,8 @@ export const AddBlockMenuItems: React.FC<AddBlockMenuItemsProps> = ({
   onClose,
 }) => {
   const insertBlock = useEditorStore((s) => s.insertBlock);
+  const setInsertAnchorBlockId = useEditorStore((s) => s.setInsertAnchorBlockId);
+  const setEquationBuilderOpen = useEditorStore((s) => s.setEquationBuilderOpen);
   const { openMediaPicker } = useMediaPicker();
 
   const handleAction = (act: BlockKind | MediaKind) => {
@@ -93,6 +96,12 @@ export const AddBlockMenuItems: React.FC<AddBlockMenuItemsProps> = ({
       return;
     }
     insertBlock(act, { targetBlockId, fromToolbar });
+  };
+
+  const handleOpenEquation = () => {
+    onClose();
+    setInsertAnchorBlockId(targetBlockId);
+    setEquationBuilderOpen(true);
   };
 
   return (
@@ -149,6 +158,27 @@ export const AddBlockMenuItems: React.FC<AddBlockMenuItemsProps> = ({
             </div>
           </button>
         ))}
+
+        <button
+          type="button"
+          role={role}
+          data-math-act="equation"
+          onClick={handleOpenEquation}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors hover:bg-accent',
+            showSubtitles ? 'py-1.5' : 'py-2',
+          )}
+        >
+          <Sigma className="h-4 w-4 shrink-0 text-primary" />
+          <div className="min-w-0">
+            <div className="font-medium leading-tight">Equation</div>
+            {showSubtitles && (
+              <div className="text-[11px] text-muted-foreground">
+                Visual MathJax builder
+              </div>
+            )}
+          </div>
+        </button>
       </div>
     </>
   );

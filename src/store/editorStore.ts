@@ -4,13 +4,16 @@ import type {
   DocumentStats,
   EditorMode,
   HoveredBlock,
+  MathPlacementMode,
   ParsedHtmlDocument,
+  PendingMathEdit,
   RecentDocumentItem,
   Rect,
   SelectedElement,
   ThemeMode,
   WorkspaceSection,
 } from '@/types/editor';
+import { buildPersistedMathHtml } from '@/services/mathJaxRenderer';
 import type { ParentCommand } from '@/types/messages';
 import {
   clearAllRecentLessons,
@@ -30,7 +33,6 @@ export interface AddMenuTarget {
 type BridgeSender = (msg: ParentCommand) => void;
 
 const THEME_STORAGE_KEY = 'fxth_theme';
-const PROFILE_STORAGE_KEY = 'fxth_teacher_profile';
 
 function readInitialTheme(): ThemeMode {
   try {
@@ -47,35 +49,12 @@ function applyThemeClass(theme: ThemeMode): void {
   document.documentElement.classList.toggle('dark', theme === 'dark');
 }
 
-function readInitialProfile(): { teacherName: string; teacherRole: string } {
-  try {
-    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as {
-        teacherName?: string;
-        teacherRole?: string;
-      };
-      return {
-        teacherName: parsed.teacherName || 'Dr. Elena Vance',
-        teacherRole: parsed.teacherRole || 'STEM Curriculum Lead',
-      };
-    }
-  } catch {
-    // ignore
-  }
-  return {
-    teacherName: 'Dr. Elena Vance',
-    teacherRole: 'STEM Curriculum Lead',
-  };
-}
-
 function readInitialRecents(): RecentDocumentItem[] {
   return readRecentsSnapshotSync();
 }
 
 const initialTheme = readInitialTheme();
 applyThemeClass(initialTheme);
-const initialProfile = readInitialProfile();
 
 interface EditorState {
   rawSourceHtml: string | null;
@@ -84,9 +63,6 @@ interface EditorState {
   mode: EditorMode;
   activeSection: WorkspaceSection;
   theme: ThemeMode;
-  teacherName: string;
-  teacherRole: string;
-  searchQuery: string;
   isSidebarCollapsed: boolean;
   isMobileNavOpen: boolean;
   recentDocuments: RecentDocumentItem[];
@@ -99,6 +75,8 @@ interface EditorState {
   hoveredBlock: HoveredBlock | null;
   addMenuTarget: AddMenuTarget | null;
   insertAnchorBlockId: string | null;
+  pendingMathEdit: PendingMathEdit | null;
+  isEquationBuilderOpen: boolean;
   isSidePanelOpen: boolean;
   isMobileDrawerOpen: boolean;
   isExportDialogOpen: boolean;
@@ -120,8 +98,6 @@ interface EditorState {
   setActiveSection: (section: WorkspaceSection) => void;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
-  setTeacherProfile: (name: string, role: string) => void;
-  setSearchQuery: (query: string) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setMobileNavOpen: (open: boolean) => void;
   hydrateRecentDocuments: () => Promise<void>;
@@ -137,6 +113,9 @@ interface EditorState {
   setHoveredBlock: (block: HoveredBlock | null) => void;
   setAddMenuTarget: (target: AddMenuTarget | null) => void;
   setInsertAnchorBlockId: (blockId: string | null) => void;
+  openMathEditorForNode: (payload: PendingMathEdit) => void;
+  clearPendingMathEdit: () => void;
+  setEquationBuilderOpen: (open: boolean) => void;
   setSidePanelOpen: (open: boolean) => void;
   setMobileDrawerOpen: (open: boolean) => void;
   setExportDialogOpen: (open: boolean) => void;
@@ -154,6 +133,14 @@ interface EditorState {
     html: string,
     options?: { targetBlockId?: string | null; fromToolbar?: boolean },
   ) => void;
+  insertMathEquation: (params: {
+    placement: MathPlacementMode;
+    latex: string;
+    svgHtml: string;
+    displayMode: 'inline' | 'display';
+    targetBlockId?: string | null;
+    targetMathId?: string | null;
+  }) => void;
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -163,9 +150,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   mode: 'edit',
   activeSection: 'editor',
   theme: initialTheme,
-  teacherName: initialProfile.teacherName,
-  teacherRole: initialProfile.teacherRole,
-  searchQuery: '',
   isSidebarCollapsed: false,
   isMobileNavOpen: false,
   recentDocuments: readInitialRecents(),
@@ -178,6 +162,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   hoveredBlock: null,
   addMenuTarget: null,
   insertAnchorBlockId: null,
+  pendingMathEdit: null,
+  isEquationBuilderOpen: false,
   isSidePanelOpen: true,
   isMobileDrawerOpen: false,
   isExportDialogOpen: false,
@@ -279,22 +265,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     get().setTheme(next);
   },
 
-  setTeacherProfile: (teacherName, teacherRole) => {
-    const cleanName = teacherName.trim() || 'Dr. Elena Vance';
-    const cleanRole = teacherRole.trim() || 'STEM Curriculum Lead';
-    try {
-      localStorage.setItem(
-        PROFILE_STORAGE_KEY,
-        JSON.stringify({ teacherName: cleanName, teacherRole: cleanRole }),
-      );
-    } catch {
-      // ignore
-    }
-    set({ teacherName: cleanName, teacherRole: cleanRole });
-  },
-
-  setSearchQuery: (searchQuery) => set({ searchQuery }),
-
   setSidebarCollapsed: (isSidebarCollapsed) => set({ isSidebarCollapsed }),
 
   setMobileNavOpen: (isMobileNavOpen) => set({ isMobileNavOpen }),
@@ -365,6 +335,22 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setInsertAnchorBlockId: (insertAnchorBlockId) => set({ insertAnchorBlockId }),
 
+  openMathEditorForNode: (pendingMathEdit) =>
+    set({
+      pendingMathEdit,
+      activeSection: 'editor',
+      isEquationBuilderOpen: true,
+      isMobileNavOpen: false,
+    }),
+
+  clearPendingMathEdit: () => set({ pendingMathEdit: null }),
+
+  setEquationBuilderOpen: (isEquationBuilderOpen) =>
+    set((state) => ({
+      isEquationBuilderOpen,
+      pendingMathEdit: isEquationBuilderOpen ? state.pendingMathEdit : null,
+    })),
+
   setSidePanelOpen: (isSidePanelOpen) => set({ isSidePanelOpen }),
 
   setMobileDrawerOpen: (isMobileDrawerOpen) => set({ isMobileDrawerOpen }),
@@ -432,6 +418,62 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       html,
       fromToolbar,
     });
+    state.focusIframe?.();
+  },
+
+  insertMathEquation: ({
+    placement,
+    latex,
+    svgHtml,
+    displayMode,
+    targetBlockId,
+    targetMathId,
+  }) => {
+    const state = get();
+    if (!state.parsedDoc) return;
+    if (state.activeSection !== 'editor') {
+      state.setActiveSection('editor');
+    }
+    if (state.mode !== 'edit') {
+      state.setMode('edit');
+    }
+    state.setAddMenuTarget(null);
+    state.setInsertAnchorBlockId(null);
+
+    const resolvedTargetBlockId =
+      targetBlockId !== undefined
+        ? targetBlockId
+        : state.selectedElement?.kind === 'text'
+          ? state.selectedElement.blockId
+          : state.insertAnchorBlockId;
+
+    const resolvedTargetMathId =
+      targetMathId !== undefined
+        ? targetMathId
+        : state.pendingMathEdit?.mathId ??
+          (state.selectedElement?.kind === 'math'
+            ? state.selectedElement.mathId
+            : null);
+
+    const html = buildPersistedMathHtml({
+      latex,
+      svgHtml,
+      displayMode,
+    });
+
+    state.bridgeSend?.({
+      type: 'VHE_INSERT_MATH',
+      placement,
+      latex,
+      svgHtml,
+      displayMode,
+      html,
+      targetBlockId: resolvedTargetBlockId ?? null,
+      targetMathId: resolvedTargetMathId ?? null,
+    });
+    state.setSelectedElement(null);
+    state.clearPendingMathEdit();
+    set({ isEquationBuilderOpen: false });
     state.focusIframe?.();
   },
 }));

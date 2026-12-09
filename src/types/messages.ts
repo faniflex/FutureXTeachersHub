@@ -6,6 +6,7 @@ import type {
   HoveredBlock,
   ImageAlignment,
   InlineFormatCommand,
+  MathPlacementMode,
   MediaKind,
   Rect,
   SelectedElement,
@@ -36,6 +37,17 @@ export type ParentToIframeMessage =
       targetBlockId: string | null;
       html: string;
       fromToolbar?: boolean;
+    }
+  | {
+      type: 'VHE_INSERT_MATH';
+      token: string;
+      placement: MathPlacementMode;
+      latex: string;
+      svgHtml: string;
+      displayMode: 'inline' | 'display';
+      html: string;
+      targetBlockId?: string | null;
+      targetMathId?: string | null;
     }
   | {
       type: 'VHE_INSERT_MEDIA';
@@ -153,6 +165,13 @@ export type IframeToParentMessage =
       type: 'VHE_SHORTCUT';
       token: string;
       shortcut: 'undo' | 'redo' | 'export';
+    }
+  | {
+      type: 'VHE_OPEN_MATH_EDIT';
+      token: string;
+      mathId: string;
+      latex: string;
+      displayMode: 'inline' | 'display';
     }
   | {
       type: 'VHE_ERROR';

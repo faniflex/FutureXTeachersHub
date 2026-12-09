@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Calculator,
   ChevronLeft,
   ChevronRight,
   FileEdit,
@@ -19,7 +18,6 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'editor', label: 'Note Editor', icon: FileEdit },
-  { id: 'math', label: 'MathJax Converter', icon: Calculator },
 ];
 
 export const AppSidebar: React.FC = () => {

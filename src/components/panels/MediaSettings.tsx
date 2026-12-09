@@ -189,6 +189,39 @@ export const MediaSettings: React.FC = () => {
     );
   }
 
+  if (selectedElement.kind === 'math') {
+    return (
+      <div className="space-y-4 p-4">
+        <div className="rounded-xl border bg-muted/30 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Selected Equation ({selectedElement.displayMode})
+          </div>
+          <pre className="mt-2 overflow-x-auto rounded-lg bg-[#081426] p-2.5 font-mono text-xs text-[#38BDF8]">
+            {selectedElement.latex}
+          </pre>
+        </div>
+
+        <Button
+          size="sm"
+          className="w-full"
+          onClick={() =>
+            useEditorStore.getState().openMathEditorForNode({
+              mathId: selectedElement.mathId,
+              latex: selectedElement.latex,
+              displayMode: selectedElement.displayMode,
+            })
+          }
+        >
+          Edit LaTeX Equation
+        </Button>
+      </div>
+    );
+  }
+
+  if (selectedElement.kind !== 'image') {
+    return null;
+  }
+
   // Image selected
   const presets = [25, 50, 75, 100];
   const currentPercent = selectedElement.widthPercent ?? 100;

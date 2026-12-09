@@ -177,6 +177,14 @@ export const IframeWrapper: React.FC<IframeWrapperProps> = ({
           else if (msg.shortcut === 'export') setExportDialogOpen(true);
           break;
         }
+        case 'VHE_OPEN_MATH_EDIT': {
+          useEditorStore.getState().openMathEditorForNode({
+            mathId: msg.mathId,
+            latex: msg.latex,
+            displayMode: msg.displayMode,
+          });
+          break;
+        }
         case 'VHE_ERROR': {
           toast.error(msg.message);
           break;

@@ -14,6 +14,7 @@ import {
   Pilcrow,
   Quote,
   Redo2,
+  Sigma,
   Undo2,
   ZoomIn,
   ZoomOut,
@@ -68,6 +69,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const setMobileDrawerOpen = useEditorStore((s) => s.setMobileDrawerOpen);
   const setImportDialogOpen = useEditorStore((s) => s.setImportDialogOpen);
   const setExportDialogOpen = useEditorStore((s) => s.setExportDialogOpen);
+  const isEquationBuilderOpen = useEditorStore((s) => s.isEquationBuilderOpen);
+  const setEquationBuilderOpen = useEditorStore((s) => s.setEquationBuilderOpen);
   const insertBlock = useEditorStore((s) => s.insertBlock);
 
   const { openHtmlPicker, openMediaPicker } = useMediaPicker();
@@ -323,6 +326,28 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                 </TooltipTrigger>
                 <TooltipContent>Insert audio</TooltipContent>
               </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!hasDoc}
+                    aria-pressed={isEquationBuilderOpen}
+                    onClick={() => setEquationBuilderOpen(!isEquationBuilderOpen)}
+                    aria-label="Insert Equation"
+                    className={cn(
+                      'h-7 gap-1 rounded-lg px-2 text-xs hover:bg-card hover:text-[#0066FF]',
+                      isEquationBuilderOpen &&
+                        'bg-[#0066FF] text-white hover:bg-[#0066FF]/90 hover:text-white',
+                    )}
+                  >
+                    <Sigma className="h-3.5 w-3.5" />
+                    <span>Equation</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Insert Math Equation Builder</TooltipContent>
+              </Tooltip>
             </div>
             </div>
           </>
@@ -390,7 +415,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                 <span>Inspector</span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Open Document Analytics & Media Manager</TooltipContent>
+            <TooltipContent>Open Media Inspector</TooltipContent>
           </Tooltip>
         )}
 
@@ -473,6 +498,13 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               <Music2 className="h-4 w-4" />
               Add Audio
             </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!hasDoc}
+              onClick={() => setEquationBuilderOpen(true)}
+            >
+              <Sigma className="h-4 w-4 text-[#0066FF]" />
+              Equation Builder
+            </DropdownMenuItem>
 
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -485,9 +517,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               <PanelRightOpen className="h-4 w-4" />
               {isDesktop
                 ? isSidePanelOpen
-                  ? 'Hide Inspector Panel'
-                  : 'Show Inspector Panel'
-                : 'Open Analytics & Settings'}
+                  ? 'Hide Media Panel'
+                  : 'Show Media Panel'
+                : 'Open Media Inspector'}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

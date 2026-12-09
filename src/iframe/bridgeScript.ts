@@ -30,12 +30,16 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
   var LATEX_RE = /(\\$\\$[\\s\\S]+?\\$\\$|\\\\\\[[\\s\\S]+?\\\\\\]|\\\\\\([\\s\\S]+?\\\\\\)|(?<!\\\\)\\$(?!\\s)([^\\n$]*?[^\\s\\\\$]|[^\\s\\\\$])\\$(?!\\d))/g;
 
   var ADD_BUTTON_BLOCKS = 'p,h1,h2,h3,h4,h5,h6,blockquote,li';
-  var DELETABLE_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dd,dt,figcaption,figure,table,img,audio';
+  var DELETABLE_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dd,dt,figcaption,figure,table,img,audio,.fx-math-node';
   var blockSeq = 1;
   var mediaSeq = 1;
+  var mathSeq = 1;
   var editingEl = null;
+  var lastActiveBlockEl = null;
+  var lastSavedRange = null;
   var editStartHtml = '';
   var selectedMediaEl = null;
+  var selectedMathEl = null;
   var hoveredBlockEl = null;
   var insertAnchor = null;
   var activeAddButtonEl = null;
@@ -88,12 +92,41 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     return id;
   }
 
+  function ensureMathId(el) {
+    if (!el) return '';
+    var id = el.getAttribute('data-vhe-math-id');
+    if (!id) {
+      id = 'vhe_math_' + (mathSeq++);
+      el.setAttribute('data-vhe-math-id', id);
+    }
+    return id;
+  }
+
+  function saveEditingRange() {
+    if (!editingEl || !editingEl.isConnected) return;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    var range = sel.getRangeAt(0);
+    if (editingEl.contains(range.commonAncestorContainer)) {
+      try {
+        lastSavedRange = range.cloneRange();
+      } catch (e) {}
+    }
+  }
+
   function isInMath(node) {
     var n = node, guard = 0;
     while (n && guard++ < 200) {
       if (n.nodeType === 1) {
         var tag = n.tagName;
-        if (tag === 'MJX-CONTAINER' || tag === 'MJX-ASSISTIVE-MML' || tag === 'MATH' || n.hasAttribute('data-vhe-math-raw')) {
+        if (
+          tag === 'MJX-CONTAINER' ||
+          tag === 'MJX-ASSISTIVE-MML' ||
+          tag === 'MATH' ||
+          n.hasAttribute('data-vhe-math-raw') ||
+          n.hasAttribute('data-math-type') ||
+          (n.classList && n.classList.contains('fx-math-node'))
+        ) {
           return true;
         }
         if (n.classList && (
@@ -110,14 +143,19 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
   function protectRawMath(root) {
     if (!root) return;
-    root.querySelectorAll('mjx-container, .MathJax, .MathJax_Display, .MathJax_SVG').forEach(function (m) {
+    root.querySelectorAll('mjx-container, .fx-math-node, .MathJax, .MathJax_Display, .MathJax_SVG').forEach(function (m) {
       m.setAttribute('contenteditable', 'false');
     });
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
         var p = node.parentElement;
         while (p && p !== root.parentElement) {
-          if (SKIP_MATH_TAGS.has(p.tagName) || p.hasAttribute('data-vhe-math-raw')) {
+          if (
+            SKIP_MATH_TAGS.has(p.tagName) ||
+            p.hasAttribute('data-vhe-math-raw') ||
+            p.hasAttribute('data-math-type') ||
+            (p.classList && p.classList.contains('fx-math-node'))
+          ) {
             return NodeFilter.FILTER_REJECT;
           }
           p = p.parentElement;
@@ -216,6 +254,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     var editorAttrs = {
       'data-vhe-block-id': 1,
       'data-vhe-media-id': 1,
+      'data-vhe-math-id': 1,
       'data-vhe-math-raw': 1,
       'data-vhe-internal': 1,
       'data-vhe-active': 1,
@@ -246,7 +285,14 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
   function collectStats() {
     var disabledScripts = document.querySelectorAll('template[data-vhe-disabled-script]').length;
-    var mathContainers = document.querySelectorAll('mjx-container, .MathJax, script[type^="math/tex"]').length;
+    var mathNodes = Array.prototype.slice.call(
+      document.querySelectorAll('.fx-math-node, mjx-container, .MathJax, script[type^="math/tex"]')
+    ).filter(function (el) {
+      if (el.classList && el.classList.contains('fx-math-node')) return true;
+      var parentMath = el.parentElement && el.parentElement.closest ? el.parentElement.closest('.fx-math-node') : null;
+      return !parentMath;
+    });
+    var mathContainers = mathNodes.length;
     var hasMathScript = Array.from(document.querySelectorAll('script')).some(function (s) {
       return /mathjax/i.test(s.getAttribute('src') || '') || /\\bMathJax\\b/.test(s.textContent || '');
     });
@@ -453,6 +499,12 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     if (selectedMediaEl && (selectedMediaEl === target || target.contains(selectedMediaEl))) {
       clearMediaSelection();
     }
+    if (selectedMathEl && (selectedMathEl === target || target.contains(selectedMathEl))) {
+      clearMathNodeSelection();
+    }
+    if (lastActiveBlockEl && (lastActiveBlockEl === target || target.contains(lastActiveBlockEl))) {
+      lastActiveBlockEl = null;
+    }
     if (insertAnchor && (insertAnchor === target || target.contains(insertAnchor))) {
       insertAnchor = null;
     }
@@ -538,7 +590,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       corner: corner,
       startX: e.clientX,
       startWidth: rect.width,
-      maxWidth: Math.max(parentRect.width * 1.5, 960),
+      maxWidth: Math.max(parentRect.width || 960, 240),
       pointerId: e.pointerId
     };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
@@ -552,9 +604,10 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     var dx = e.clientX - activeDrag.startX;
     var sign = (activeDrag.corner === 'nw' || activeDrag.corner === 'sw') ? -1 : 1;
     var nextW = Math.round(Math.min(Math.max(activeDrag.startWidth + dx * sign, 48), activeDrag.maxWidth));
-    activeDrag.img.style.maxWidth = 'none';
+    activeDrag.img.style.maxWidth = '100%';
     activeDrag.img.style.width = nextW + 'px';
     activeDrag.img.style.height = 'auto';
+    activeDrag.img.style.imageRendering = 'auto';
     updateResizeBox();
     scheduleRectSync();
   }
@@ -586,12 +639,66 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     updateResizeBox();
   }
 
+  function clearMathNodeSelection() {
+    if (selectedMathEl) {
+      selectedMathEl.classList.remove('vhe-selected');
+      selectedMathEl = null;
+    }
+  }
+
+  function extractMathNodeMeta(el) {
+    var latex = el.getAttribute('data-math-latex') || '';
+    var isDisplay = el.getAttribute('data-math-mode') === 'display' ||
+      el.getAttribute('data-math-display') === 'true';
+    var rawMeta = el.getAttribute('data-math-meta');
+    if (rawMeta) {
+      try {
+        var parsed = JSON.parse(rawMeta);
+        if (parsed && parsed.type === 'math') {
+          if (typeof parsed.latex === 'string') latex = parsed.latex;
+          if (typeof parsed.displayMode === 'boolean') isDisplay = parsed.displayMode;
+          else if (parsed.displayMode === 'display') isDisplay = true;
+          else if (parsed.displayMode === 'inline') isDisplay = false;
+        }
+      } catch (e) {}
+    }
+    return { latex: latex, displayMode: isDisplay ? 'display' : 'inline' };
+  }
+
+  function selectMathNode(el) {
+    if (!el || !el.isConnected || mode !== 'edit') return;
+    finishEditing(false);
+    clearMediaSelection();
+    clearMathNodeSelection();
+    selectedMathEl = el;
+    el.classList.add('vhe-selected');
+    var mathId = ensureMathId(el);
+    var meta = extractMathNodeMeta(el);
+    updateBlockDeleteBtn(findDeletableElement(el) || el);
+    post({
+      type: 'VHE_SELECTION_CHANGE',
+      selected: {
+        kind: 'math',
+        mathId: mathId,
+        latex: meta.latex,
+        displayMode: meta.displayMode,
+        rect: toRect(el)
+      },
+      hoveredBlock: hoveredBlockEl && hoveredBlockEl.isConnected ? {
+        blockId: ensureBlockId(hoveredBlockEl),
+        tagName: hoveredBlockEl.tagName,
+        rect: toRect(hoveredBlockEl)
+      } : null
+    });
+  }
+
   function finishEditing(skipCommit) {
     clearTimeout(typingCommitTimer);
     typingCommitTimer = null;
     if (!editingEl) return;
     var target = editingEl;
     editingEl = null;
+    lastSavedRange = null;
 
     target.removeAttribute('contenteditable');
     target.classList.remove('vhe-editing');
@@ -612,6 +719,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
     finishEditing(false);
     clearMediaSelection();
+    clearMathNodeSelection();
 
     // Remove inline + button inside the actively edited block so caret/Enter/Backspace stay clean
     block.querySelectorAll(':scope > .vhe-inline-add').forEach(function (btn) { btn.remove(); });
@@ -619,6 +727,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     editStartHtml = serializeElementCleanInner(block);
     protectRawMath(block);
     editingEl = block;
+    lastActiveBlockEl = block;
     hoveredBlockEl = block;
 
     var blockId = ensureBlockId(block);
@@ -628,6 +737,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
     try { block.focus({ preventScroll: true }); } catch (e) { block.focus(); }
     placeCaretAtPoint(block, x, y);
+    saveEditingRange();
 
     post({
       type: 'VHE_SELECTION_CHANGE',
@@ -660,6 +770,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     if (!el || !el.isConnected || mode !== 'edit') return;
     finishEditing(false);
     clearMediaSelection();
+    clearMathNodeSelection();
     selectedMediaEl = el;
     el.classList.add('vhe-selected');
     ensureResizeBox();
@@ -884,6 +995,159 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     refreshMathJax(firstEl);
   }
 
+  function resolveBlockAnchorForBeforeAfter(startEl) {
+    var node = (startEl && startEl.nodeType === 1 && document.body.contains(startEl)) ? startEl : null;
+    if (!node) return null;
+    var guard = 0;
+    while (node && node !== document.body && INLINE_TAGS.has(node.tagName) && guard++ < 100) {
+      node = node.parentElement;
+    }
+    if (!node || node === document.body) return null;
+    if (node.tagName === 'LI') {
+      var list = node.closest('ul, ol, menu');
+      if (list) node = list;
+    } else if (
+      node.tagName === 'TD' || node.tagName === 'TH' || node.tagName === 'CAPTION' ||
+      node.tagName === 'TR' || node.tagName === 'THEAD' || node.tagName === 'TBODY' || node.tagName === 'TFOOT'
+    ) {
+      var tbl = node.closest('table');
+      if (tbl) node = tbl;
+    }
+    return node;
+  }
+
+  function wrapStandaloneMathParagraph(mathEl) {
+    var p = document.createElement('p');
+    p.style.margin = '12px 0';
+    p.appendChild(mathEl);
+    return p;
+  }
+
+  function insertMathEquation(msg) {
+    if (!msg || !msg.html || !document.body) return;
+    if (mode !== 'edit') {
+      mode = 'edit';
+      document.documentElement.setAttribute('data-vhe-mode', 'edit');
+    }
+
+    var holder = document.createElement('div');
+    holder.innerHTML = msg.html;
+    var mathEl = holder.firstElementChild;
+    if (!mathEl) return;
+    ensureMathId(mathEl);
+
+    var placement = msg.placement || 'cursor';
+    var prevEditingEl = editingEl;
+    var prevRange = lastSavedRange ? lastSavedRange.cloneRange() : null;
+    var prevSelectedMath = selectedMathEl;
+    var prevSelectedMedia = selectedMediaEl;
+    var targetBlockEl = msg.targetBlockId
+      ? document.querySelector('[data-vhe-block-id="' + msg.targetBlockId + '"]')
+      : null;
+    var anchorEl = targetBlockEl || prevEditingEl || prevSelectedMath || prevSelectedMedia || lastActiveBlockEl || hoveredBlockEl;
+
+    var placedNode = mathEl;
+
+    if (placement === 'replace') {
+      var explicitMath = msg.targetMathId
+        ? document.querySelector('[data-vhe-math-id="' + msg.targetMathId + '"]')
+        : null;
+      var mathTarget = explicitMath || prevSelectedMath;
+
+      if (mathTarget && mathTarget.isConnected && mathTarget.parentNode) {
+        finishEditing(false);
+        mathTarget.parentNode.replaceChild(mathEl, mathTarget);
+        placedNode = mathEl;
+      } else if (prevSelectedMedia && prevSelectedMedia.isConnected && prevSelectedMedia.parentNode) {
+        finishEditing(false);
+        var mediaWrap = prevSelectedMedia.parentElement && prevSelectedMedia.parentElement.tagName === 'FIGURE' && prevSelectedMedia.parentElement.querySelectorAll('img,audio,video').length === 1
+          ? prevSelectedMedia.parentElement
+          : prevSelectedMedia;
+        mediaWrap.parentNode.replaceChild(mathEl, mediaWrap);
+        placedNode = mathEl;
+      } else if (prevEditingEl && prevEditingEl.isConnected && prevRange && !prevRange.collapsed && prevEditingEl.contains(prevRange.commonAncestorContainer)) {
+        prevRange.deleteContents();
+        prevRange.insertNode(mathEl);
+        finishEditing(false);
+        placedNode = mathEl;
+      } else if (anchorEl && anchorEl.isConnected && anchorEl.parentNode) {
+        finishEditing(false);
+        var wrappedReplace = wrapStandaloneMathParagraph(mathEl);
+        anchorEl.parentNode.replaceChild(wrappedReplace, anchorEl);
+        placedNode = wrappedReplace;
+      } else {
+        finishEditing(false);
+        var fallbackWrap = wrapStandaloneMathParagraph(mathEl);
+        document.body.appendChild(fallbackWrap);
+        placedNode = fallbackWrap;
+      }
+    } else if (placement === 'cursor') {
+      if (prevEditingEl && prevEditingEl.isConnected) {
+        var r = prevRange && prevEditingEl.contains(prevRange.commonAncestorContainer) ? prevRange : null;
+        if (!r) {
+          r = document.createRange();
+          r.selectNodeContents(prevEditingEl);
+          r.collapse(false);
+        }
+        if (isInMath(r.startContainer)) {
+          var existingMath = r.startContainer.nodeType === 1
+            ? r.startContainer.closest('.fx-math-node, mjx-container, [data-vhe-math-raw]')
+            : r.startContainer.parentElement && r.startContainer.parentElement.closest('.fx-math-node, mjx-container, [data-vhe-math-raw]');
+          if (existingMath && existingMath.parentNode) {
+            r = document.createRange();
+            r.setStartAfter(existingMath);
+            r.collapse(true);
+          }
+        }
+        r.deleteContents();
+        r.insertNode(mathEl);
+        if (msg.displayMode === 'inline') {
+          var spaceNode = document.createTextNode(' ');
+          if (mathEl.parentNode) {
+            mathEl.parentNode.insertBefore(spaceNode, mathEl.nextSibling);
+          }
+        }
+        finishEditing(false);
+        placedNode = mathEl;
+      } else {
+        finishEditing(false);
+        var wrappedCursor = wrapStandaloneMathParagraph(mathEl);
+        if (anchorEl && anchorEl.isConnected) {
+          var cursorPt = resolveInsertionPoint(anchorEl, true);
+          insertNodeAtPoint(cursorPt, wrappedCursor);
+        } else {
+          document.body.appendChild(wrappedCursor);
+        }
+        placedNode = wrappedCursor;
+      }
+    } else if (placement === 'above') {
+      finishEditing(false);
+      var wrappedAbove = wrapStandaloneMathParagraph(mathEl);
+      var blockAbove = resolveBlockAnchorForBeforeAfter(anchorEl);
+      if (blockAbove && blockAbove.parentElement) {
+        blockAbove.parentElement.insertBefore(wrappedAbove, blockAbove);
+      } else if (document.body.firstChild) {
+        document.body.insertBefore(wrappedAbove, document.body.firstChild);
+      } else {
+        document.body.appendChild(wrappedAbove);
+      }
+      placedNode = wrappedAbove;
+    } else {
+      finishEditing(false);
+      var wrappedBelow = wrapStandaloneMathParagraph(mathEl);
+      var belowPoint = resolveInsertionPoint(anchorEl, true);
+      insertNodeAtPoint(belowPoint, wrappedBelow);
+      placedNode = wrappedBelow;
+    }
+
+    clearMediaSelection();
+    clearMathNodeSelection();
+    insertAnchor = null;
+    try { placedNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+    injectInlineAddButtons();
+    commitDocument('text');
+  }
+
   function insertMedia(targetBlockId, mediaKind, dataUrl) {
     var prevInsertAnchor = insertAnchor;
     finishEditing(false);
@@ -901,8 +1165,13 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     if (mediaKind === 'image') {
       mediaNode = document.createElement('img');
       mediaNode.setAttribute('src', dataUrl);
+      mediaNode.setAttribute('decoding', 'async');
+      mediaNode.setAttribute('loading', 'eager');
+      mediaNode.style.display = 'block';
       mediaNode.style.maxWidth = '100%';
       mediaNode.style.height = 'auto';
+      mediaNode.style.margin = '12px auto';
+      mediaNode.style.imageRendering = 'auto';
     } else {
       mediaNode = document.createElement('audio');
       mediaNode.setAttribute('controls', '');
@@ -967,6 +1236,8 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       var selectedRect = null;
       if (selectedMediaEl && selectedMediaEl.isConnected) {
         selectedRect = toRect(selectedMediaEl);
+      } else if (selectedMathEl && selectedMathEl.isConnected) {
+        selectedRect = toRect(selectedMathEl);
       } else if (editingEl && editingEl.isConnected) {
         selectedRect = toRect(editingEl);
       }
@@ -994,6 +1265,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
         } else {
           finishEditing(false);
           clearMediaSelection();
+          clearMathNodeSelection();
           hoveredBlockEl = null;
           insertAnchor = null;
           updateBlockDeleteBtn(null);
@@ -1015,6 +1287,10 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
         insertHtmlBlock(msg.html, msg.targetBlockId, msg.fromToolbar);
         break;
       }
+      case 'VHE_INSERT_MATH': {
+        insertMathEquation(msg);
+        break;
+      }
       case 'VHE_INSERT_MEDIA': {
         insertMedia(msg.targetBlockId, msg.mediaKind, msg.dataUrl);
         break;
@@ -1033,9 +1309,10 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
         if (!img || img.tagName !== 'IMG') break;
         var patch = msg.patch || {};
         if (typeof patch.widthPx === 'number') {
-          img.style.maxWidth = 'none';
+          img.style.maxWidth = '100%';
           img.style.width = Math.round(patch.widthPx) + 'px';
           img.style.height = 'auto';
+          img.style.imageRendering = 'auto';
         }
         if (typeof patch.widthPercent === 'number') {
           img.style.maxWidth = '100%';
@@ -1099,6 +1376,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       case 'VHE_RESTORE_BODY': {
         finishEditing(true);
         clearMediaSelection();
+        clearMathNodeSelection();
         hoveredBlockEl = null;
         insertAnchor = null;
         document.body.innerHTML = msg.bodyHtml;
@@ -1116,6 +1394,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       case 'VHE_CLEAR_SELECTION': {
         finishEditing(false);
         clearMediaSelection();
+        clearMathNodeSelection();
         insertAnchor = null;
         updateBlockDeleteBtn(null);
         post({ type: 'VHE_SELECTION_CHANGE', selected: null, hoveredBlock: null });
@@ -1153,7 +1432,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       return;
     }
     var delEl = findDeletableElement(t);
-    updateBlockDeleteBtn(delEl || editingEl || selectedMediaEl);
+    updateBlockDeleteBtn(delEl || editingEl || selectedMediaEl || selectedMathEl);
     var block = findEditableBlock(t);
     if (block === hoveredBlockEl) return;
     hoveredBlockEl = block;
@@ -1200,6 +1479,13 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
     if (t.closest && t.closest('[data-vhe-internal]')) return;
 
+    var mathNode = t.closest ? t.closest('.fx-math-node[data-math-latex], .fx-math-node[data-math-meta]') : null;
+    if (mathNode) {
+      e.preventDefault();
+      selectMathNode(mathNode);
+      return;
+    }
+
     if (isInMath(t)) {
       e.preventDefault();
       return;
@@ -1225,12 +1511,32 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     } else {
       finishEditing(false);
       clearMediaSelection();
+      clearMathNodeSelection();
       post({ type: 'VHE_SELECTION_CHANGE', selected: null, hoveredBlock: null });
+    }
+  }, true);
+
+  document.addEventListener('dblclick', function (e) {
+    if (mode !== 'edit') return;
+    var t = e.target;
+    if (!t || t.nodeType !== 1) return;
+    var mathNode = t.closest ? t.closest('.fx-math-node[data-math-latex], .fx-math-node[data-math-meta]') : null;
+    if (mathNode) {
+      e.preventDefault();
+      var mathId = ensureMathId(mathNode);
+      var meta = extractMathNodeMeta(mathNode);
+      post({
+        type: 'VHE_OPEN_MATH_EDIT',
+        mathId: mathId,
+        latex: meta.latex,
+        displayMode: meta.displayMode
+      });
     }
   }, true);
 
   document.addEventListener('input', function () {
     if (!editingEl) return;
+    saveEditingRange();
     clearTimeout(typingCommitTimer);
     typingCommitTimer = setTimeout(function () {
       if (!editingEl) return;
@@ -1280,6 +1586,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
   document.addEventListener('focusout', function (e) {
     if (!editingEl) return;
+    saveEditingRange();
     var related = e.relatedTarget;
     if (related && editingEl.contains(related)) return;
     // If focus moved to another element inside the iframe, finish editing;
@@ -1317,6 +1624,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
   document.addEventListener('selectionchange', function () {
     if (!editingEl) return;
+    saveEditingRange();
     var selInfo = getSelectionRectInfo();
     post({
       type: 'VHE_TEXT_SELECTION_UPDATE',

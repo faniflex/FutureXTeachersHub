@@ -3,7 +3,6 @@ import { Loader2 } from 'lucide-react';
 import { useEditorStore } from '@/store/editorStore';
 import { useUndoRedo } from '@/hooks/useUndoRedo';
 import { AppFooter } from '@/components/layout/AppFooter';
-import { AppSidebar } from '@/components/layout/AppSidebar';
 import { TopNavbar } from '@/components/layout/TopNavbar';
 import { MobileBottomBar } from '@/components/layout/MobileBottomBar';
 import { DocumentCanvas } from './DocumentCanvas';
@@ -12,11 +11,12 @@ import { FloatingBlockControls } from './FloatingBlockControls';
 import { SelectionToolbar } from './SelectionToolbar';
 import { ImageToolbar } from '@/components/media/ImageToolbar';
 import { AudioToolbar } from '@/components/media/AudioToolbar';
+import { EquationBuilderTab } from '@/components/math/EquationBuilderTab';
+import { MathNodeToolbar } from '@/components/math/MathNodeToolbar';
 import { SettingsPanel } from '@/components/panels/SettingsPanel';
 import { ImportDialog } from '@/components/dialogs/ImportDialog';
 import { ExportDialog } from '@/components/dialogs/ExportDialog';
 import { MathConverterView } from '@/components/views/MathConverterView';
-import { SettingsView } from '@/components/views/SettingsView';
 import { cn } from '@/utils/cn';
 
 export const EditorWorkspace: React.FC = () => {
@@ -27,6 +27,8 @@ export const EditorWorkspace: React.FC = () => {
   const isDirty = useEditorStore((s) => s.isDirty);
   const parsedDoc = useEditorStore((s) => s.parsedDoc);
   const activeSection = useEditorStore((s) => s.activeSection);
+  const isEquationBuilderOpen = useEditorStore((s) => s.isEquationBuilderOpen);
+  const setEquationBuilderOpen = useEditorStore((s) => s.setEquationBuilderOpen);
   const setExportDialogOpen = useEditorStore((s) => s.setExportDialogOpen);
   const hydrateRecentDocuments = useEditorStore(
     (s) => s.hydrateRecentDocuments,
@@ -66,8 +68,6 @@ export const EditorWorkspace: React.FC = () => {
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-background">
-      <AppSidebar />
-
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopNavbar />
 
@@ -93,10 +93,23 @@ export const EditorWorkspace: React.FC = () => {
               />
               <SettingsPanel />
             </div>
+
+            {isEquationBuilderOpen && parsedDoc && (
+              <section
+                aria-label="Integrated Math Equation Builder"
+                className="z-20 max-h-[58vh] shrink-0 overflow-y-auto border-t border-border bg-card/95 px-4 py-4 shadow-[0_-12px_32px_-12px_rgba(8,20,38,0.28)] backdrop-blur-md sm:px-6 animate-fx-fade-up"
+              >
+                <div className="mx-auto max-w-5xl">
+                  <EquationBuilderTab
+                    showCloseButton
+                    onClose={() => setEquationBuilderOpen(false)}
+                  />
+                </div>
+              </section>
+            )}
           </div>
 
           {activeSection === 'math' && <MathConverterView />}
-          {activeSection === 'settings' && <SettingsView />}
         </main>
 
         <AppFooter />
@@ -107,6 +120,7 @@ export const EditorWorkspace: React.FC = () => {
         <>
           <FloatingBlockControls iframeRef={iframeRef} />
           <SelectionToolbar iframeRef={iframeRef} />
+          <MathNodeToolbar iframeRef={iframeRef} />
           <ImageToolbar iframeRef={iframeRef} />
           <AudioToolbar iframeRef={iframeRef} />
           <MobileBottomBar />

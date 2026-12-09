@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { PanelRightClose } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -8,45 +8,9 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { useEditorStore } from '@/store/editorStore';
-import { DocumentPanel } from './DocumentPanel';
 import { MediaSettings } from './MediaSettings';
-
-const PanelTabs: React.FC = () => {
-  const selectedElement = useEditorStore((s) => s.selectedElement);
-  const [tab, setTab] = useState<'document' | 'element'>('document');
-
-  useEffect(() => {
-    if (selectedElement?.kind === 'image' || selectedElement?.kind === 'audio') {
-      setTab('element');
-    }
-  }, [selectedElement]);
-
-  return (
-    <Tabs
-      value={tab}
-      onValueChange={(v) => setTab(v as 'document' | 'element')}
-      className="flex h-full flex-col"
-    >
-      <div className="px-4 pt-3">
-        <TabsList className="grid w-full grid-cols-2 rounded-xl">
-          <TabsTrigger value="element" className="rounded-lg">Media</TabsTrigger>
-          <TabsTrigger value="document" className="rounded-lg">Analytics</TabsTrigger>
-        </TabsList>
-      </div>
-      <div className="flex-1 overflow-y-auto">
-        <TabsContent value="element" className="mt-0">
-          <MediaSettings />
-        </TabsContent>
-        <TabsContent value="document" className="mt-0">
-          <DocumentPanel />
-        </TabsContent>
-      </div>
-    </Tabs>
-  );
-};
 
 export const SettingsPanel: React.FC = () => {
   const isSidePanelOpen = useEditorStore((s) => s.isSidePanelOpen);
@@ -61,13 +25,13 @@ export const SettingsPanel: React.FC = () => {
       <Drawer open={isMobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
         <DrawerContent>
           <DrawerHeader className="border-b pb-3">
-            <DrawerTitle>Document & Media Settings</DrawerTitle>
+            <DrawerTitle>Media Inspector</DrawerTitle>
             <DrawerDescription>
-              Inspect document structure or customize selected media.
+              Customize selected images, audio, and equations.
             </DrawerDescription>
           </DrawerHeader>
           <div className="max-h-[70vh] overflow-y-auto">
-            <PanelTabs />
+            <MediaSettings />
           </div>
         </DrawerContent>
       </Drawer>
@@ -78,12 +42,12 @@ export const SettingsPanel: React.FC = () => {
 
   return (
     <aside
-      aria-label="Document and media settings panel"
+      aria-label="Media inspector panel"
       className="flex h-full w-80 shrink-0 flex-col border-l bg-card"
     >
       <div className="flex items-center justify-between border-b px-4 py-2.5">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Inspector
+          Media
         </span>
         <Button
           variant="ghost"
@@ -96,8 +60,8 @@ export const SettingsPanel: React.FC = () => {
           <PanelRightClose className="h-4 w-4" />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden">
-        <PanelTabs />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <MediaSettings />
       </div>
     </aside>
   );
