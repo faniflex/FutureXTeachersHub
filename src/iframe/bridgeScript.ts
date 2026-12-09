@@ -29,7 +29,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
   ]);
   var LATEX_RE = /(\\$\\$[\\s\\S]+?\\$\\$|\\\\\\[[\\s\\S]+?\\\\\\]|\\\\\\([\\s\\S]+?\\\\\\)|(?<!\\\\)\\$(?!\\s)([^\\n$]*?[^\\s\\\\$]|[^\\s\\\\$])\\$(?!\\d))/g;
 
-  var ADD_BUTTON_BLOCKS = 'p,h1,h2,h3,h4,h5,h6,blockquote,li';
+  var ADD_BUTTON_BLOCKS = 'p,h1,h2,h3,h4,h5,h6,blockquote,li,td,th,caption,dd,dt,figcaption,pre';
   var DELETABLE_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dd,dt,figcaption,figure,table,img,audio,.fx-math-node';
   var blockSeq = 1;
   var mediaSeq = 1;
@@ -228,7 +228,8 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       if (block === editingEl) return;
       if (isInMath(block)) return;
       if (block.closest && block.closest('[data-vhe-internal]')) return;
-      if (block.tagName === 'LI' && block.querySelector('p, blockquote')) return;
+      if (block.tagName === 'LI' && block.querySelector('p, blockquote, h1, h2, h3, h4, h5, h6')) return;
+      if ((block.tagName === 'TD' || block.tagName === 'TH' || block.tagName === 'CAPTION' || block.tagName === 'DD') && block.querySelector('p, h1, h2, h3, h4, h5, h6, blockquote, li, pre')) return;
       if (!block.textContent || !block.textContent.trim()) {
         if (!block.querySelector('mjx-container, img, audio')) return;
       }
@@ -929,19 +930,43 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       document.documentElement.setAttribute('data-vhe-mode', 'edit');
     }
     var prevSelectedMedia = selectedMediaEl;
+    var prevSelectedMath = selectedMathEl;
     var prevInsertAnchor = insertAnchor;
+    var prevHovered = hoveredBlockEl;
+    var prevEditing = editingEl;
     finishEditing(false);
 
     var anchor = null;
     if (targetBlockId) {
       anchor = document.querySelector('[data-vhe-block-id="' + targetBlockId + '"]');
-    } else if (fromToolbar) {
-      anchor = prevSelectedMedia || null;
-    } else {
-      anchor = prevInsertAnchor || prevSelectedMedia || hoveredBlockEl;
+    }
+    if (!anchor) {
+      if (fromToolbar) {
+        anchor = prevEditing || prevSelectedMedia || prevSelectedMath || prevInsertAnchor || null;
+      } else {
+        anchor = prevInsertAnchor || prevEditing || prevSelectedMedia || prevSelectedMath || prevHovered;
+      }
     }
 
-    var point = resolveInsertionPoint(anchor, true);
+    var listAnchorLi = null;
+    if (kind === 'list' && anchor) {
+      listAnchorLi = anchor.tagName === 'LI' ? anchor : (anchor.closest ? anchor.closest('li') : null);
+    }
+
+    if (listAnchorLi && listAnchorLi.parentElement && (listAnchorLi.parentElement.tagName === 'UL' || listAnchorLi.parentElement.tagName === 'OL' || listAnchorLi.parentElement.tagName === 'MENU')) {
+      var nextLi = document.createElement('li');
+      if (!insertNodeAtPoint({ parent: listAnchorLi.parentElement, before: listAnchorLi.nextSibling }, nextLi)) return;
+      insertAnchor = null;
+      ensureBlockId(nextLi);
+      try { nextLi.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+      injectInlineAddButtons();
+      commitDocument('text');
+      startEditing(nextLi);
+      focusCaretAtStart(nextLi);
+      return;
+    }
+
+    var point = resolveInsertionPoint(anchor, false);
     if (!point || !point.parent) {
       post({ type: 'VHE_ERROR', message: 'Could not find a valid container for this block.' });
       return;
@@ -966,19 +991,25 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
       document.documentElement.setAttribute('data-vhe-mode', 'edit');
     }
     var prevSelectedMedia = selectedMediaEl;
+    var prevSelectedMath = selectedMathEl;
     var prevInsertAnchor = insertAnchor;
+    var prevHovered = hoveredBlockEl;
+    var prevEditing = editingEl;
     finishEditing(false);
 
     var anchor = null;
     if (targetBlockId) {
       anchor = document.querySelector('[data-vhe-block-id="' + targetBlockId + '"]');
-    } else if (fromToolbar) {
-      anchor = prevSelectedMedia || null;
-    } else {
-      anchor = prevInsertAnchor || prevSelectedMedia || hoveredBlockEl;
+    }
+    if (!anchor) {
+      if (fromToolbar) {
+        anchor = prevEditing || prevSelectedMedia || prevSelectedMath || prevInsertAnchor || null;
+      } else {
+        anchor = prevInsertAnchor || prevEditing || prevSelectedMedia || prevSelectedMath || prevHovered;
+      }
     }
 
-    var point = resolveInsertionPoint(anchor, true);
+    var point = resolveInsertionPoint(anchor, false);
     if (!point || !point.parent) return;
 
     var holder = document.createElement('div');
@@ -1113,7 +1144,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
         finishEditing(false);
         var wrappedCursor = wrapStandaloneMathParagraph(mathEl);
         if (anchorEl && anchorEl.isConnected) {
-          var cursorPt = resolveInsertionPoint(anchorEl, true);
+          var cursorPt = resolveInsertionPoint(anchorEl, false);
           insertNodeAtPoint(cursorPt, wrappedCursor);
         } else {
           document.body.appendChild(wrappedCursor);
@@ -1135,7 +1166,7 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
     } else {
       finishEditing(false);
       var wrappedBelow = wrapStandaloneMathParagraph(mathEl);
-      var belowPoint = resolveInsertionPoint(anchorEl, true);
+      var belowPoint = resolveInsertionPoint(anchorEl, false);
       insertNodeAtPoint(belowPoint, wrappedBelow);
       placedNode = wrappedBelow;
     }
@@ -1150,10 +1181,17 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
   function insertMedia(targetBlockId, mediaKind, dataUrl) {
     var prevInsertAnchor = insertAnchor;
+    var prevSelectedMedia = selectedMediaEl;
+    var prevSelectedMath = selectedMathEl;
+    var prevHovered = hoveredBlockEl;
+    var prevEditing = editingEl;
     finishEditing(false);
     var anchor = targetBlockId
       ? document.querySelector('[data-vhe-block-id="' + targetBlockId + '"]')
-      : (prevInsertAnchor || selectedMediaEl || hoveredBlockEl);
+      : null;
+    if (!anchor) {
+      anchor = prevInsertAnchor || prevEditing || prevSelectedMedia || prevSelectedMath || prevHovered;
+    }
     var point = resolveInsertionPoint(anchor, false);
     if (!point || !point.parent) {
       post({ type: 'VHE_ERROR', message: 'Could not find a valid container for this media.' });
@@ -1636,6 +1674,11 @@ export function buildBridgeScript(sessionToken: string, initialMode: 'edit' | 'p
 
   window.addEventListener('scroll', scheduleRectSync, true);
   window.addEventListener('resize', scheduleRectSync);
+  window.addEventListener('load', function () {
+    if (mode === 'edit') {
+      injectInlineAddButtons();
+    }
+  });
 
   function onHandshake(event) {
     if (event.source !== window.parent) return;

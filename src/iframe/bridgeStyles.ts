@@ -117,7 +117,7 @@ mjx-container[jax="SVG"] > svg {
   -webkit-user-select: none !important;
   transition: opacity 0.16s ease, transform 0.16s ease, background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
 }
-:is(p,h1,h2,h3,h4,h5,h6,blockquote,li):hover > .vhe-inline-add,
+:is(p,h1,h2,h3,h4,h5,h6,blockquote,li,td,th,caption,dd,dt,figcaption,pre):hover > .vhe-inline-add,
 .vhe-inline-add:hover,
 .vhe-inline-add:focus-visible,
 .vhe-inline-add[data-vhe-active="true"] {

@@ -253,7 +253,7 @@ describe('Block insertion UI & bridge behavior', () => {
     expect(sel?.getRangeAt(0).startContainer).toBe(afterP1);
     expect(sel?.getRangeAt(0).startOffset).toBe(0);
 
-    // 2. Insert bullet list from inside li1 -> lifted after enclosing ul#u1
+    // 2. Insert bullet list from inside li1 -> inserts a new <li> immediately after li1 inside ul#u1
     const li1 = document.getElementById('li1')!;
     const li1BlockId = li1.getAttribute('data-vhe-block-id')!;
     fakePort.onmessage!({
@@ -266,10 +266,22 @@ describe('Block insertion UI & bridge behavior', () => {
     });
 
     const u1 = document.getElementById('u1')!;
-    const insertedList = u1.nextElementSibling!;
-    expect(insertedList.tagName).toBe('UL');
-    const insertedLi = insertedList.querySelector('li')!;
+    const insertedLi = li1.nextElementSibling!;
+    expect(insertedLi.tagName).toBe('LI');
+    expect(insertedLi.parentElement).toBe(u1);
     expect(insertedLi.getAttribute('contenteditable')).toBe('true');
+
+    // Inserting a paragraph from inside li1 -> inserts inside li1 instead of jumping to end of bullets
+    fakePort.onmessage!({
+      data: {
+        type: 'VHE_INSERT_BLOCK',
+        token: 'tok-test',
+        targetBlockId: li1BlockId,
+        blockKind: 'paragraph',
+      },
+    });
+    expect(li1.lastElementChild?.tagName).toBe('P');
+    expect(li1.lastElementChild?.getAttribute('contenteditable')).toBe('true');
 
     // 3. Insert paragraph from inside td1 -> inserts immediately after tbl1
     const td1 = document.getElementById('td1')!;
@@ -315,6 +327,111 @@ describe('Block insertion UI & bridge behavior', () => {
     ).pop();
     expect(lastBlock?.tagName).toBe('BLOCKQUOTE');
     expect(lastBlock?.getAttribute('contenteditable')).toBe('true');
+  });
+
+  it('inserts immediately after target blocks inside deeply nested HTML notes (Chemistry Unit 1 style)', () => {
+    document.body.innerHTML = `
+      <div class="main-wrapper">
+        <div class="container">
+          <div class="note-container">
+            <h1 id="unitH1">UNIT 1: ACID-BASE EQUILIBRIA</h1>
+            <div class="highlight1" id="hl1">
+              <p id="hlP">Arrhenius concept:</p>
+              <ul id="hlUl">
+                <li id="hlLi1">Arrhenius acid</li>
+                <li id="hlLi2">Arrhenius base</li>
+              </ul>
+            </div>
+            <div class="table-wrapper" id="tw1">
+              <table id="chemTbl">
+                <thead><tr><th id="chemTh">Acid</th></tr></thead>
+                <tbody><tr><td id="chemTd">HCl</td></tr></tbody>
+              </table>
+            </div>
+            <dl id="chemDl">
+              <dt id="chemDt">pH</dt>
+              <dd id="chemDd">Measure of acidity</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const posted: Array<Record<string, unknown>> = [];
+    const fakePort = {
+      postMessage: (msg: Record<string, unknown>) => posted.push(msg),
+      start: vi.fn(),
+      onmessage: null as ((ev: { data: unknown }) => void) | null,
+    };
+
+    const addListenerSpy = vi.spyOn(window, 'addEventListener');
+    const script = buildBridgeScript('tok-chem', 'edit');
+    // eslint-disable-next-line no-new-func
+    new Function(script)();
+
+    const handshakeCalls = addListenerSpy.mock.calls.filter(
+      (c) => c[0] === 'message',
+    );
+    const onHandshake = handshakeCalls[handshakeCalls.length - 1]?.[1] as (
+      ev: MessageEvent,
+    ) => void;
+    addListenerSpy.mockRestore();
+
+    onHandshake({
+      source: window.parent,
+      data: { type: 'VHE_INIT_PORT', token: 'tok-chem' },
+      ports: [fakePort],
+    } as unknown as MessageEvent);
+
+    // Table cell <td> and <dt>/<dd> should receive inline + buttons automatically
+    const chemTd = document.getElementById('chemTd')!;
+    const chemDt = document.getElementById('chemDt')!;
+    const chemDd = document.getElementById('chemDd')!;
+    expect(chemTd.querySelector('.vhe-inline-add')).not.toBeNull();
+    expect(chemDt.querySelector('.vhe-inline-add')).not.toBeNull();
+    expect(chemDd.querySelector('.vhe-inline-add')).not.toBeNull();
+
+    // Clicking + on nested <p id="hlP"> inside .highlight1 sets insertAnchor and inserts right after hlP, before hlUl
+    const hlP = document.getElementById('hlP')!;
+    const hlPAddBtn = hlP.querySelector('.vhe-inline-add') as HTMLButtonElement;
+    hlPAddBtn.click();
+
+    const openMenuMsg = posted.find((m) => m.type === 'VHE_OPEN_ADD_MENU');
+    expect(openMenuMsg?.blockId).toBe(hlP.getAttribute('data-vhe-block-id'));
+
+    fakePort.onmessage!({
+      data: {
+        type: 'VHE_INSERT_MEDIA',
+        token: 'tok-chem',
+        targetBlockId: null,
+        mediaKind: 'image',
+        dataUrl: 'data:image/png;base64,AAA',
+      },
+    });
+    expect(hlP.nextElementSibling?.tagName).toBe('IMG');
+    expect(hlP.nextElementSibling?.nextElementSibling?.id).toBe('hlUl');
+
+    // Clicking + on <td id="chemTd"> and inserting a paragraph lifts after <table id="chemTbl"> inside .table-wrapper
+    const tdAddBtn = chemTd.querySelector('.vhe-inline-add') as HTMLButtonElement;
+    tdAddBtn.click();
+    fakePort.onmessage!({
+      data: {
+        type: 'VHE_INSERT_BLOCK',
+        token: 'tok-chem',
+        targetBlockId: chemTd.getAttribute('data-vhe-block-id'),
+        blockKind: 'paragraph',
+      },
+    });
+    const chemTbl = document.getElementById('chemTbl')!;
+    expect(chemTbl.nextElementSibling?.tagName).toBe('P');
+    expect(chemTbl.parentElement?.id).toBe('tw1');
+
+    // Body itself should still only have .main-wrapper + bridge internal elements (nothing appended to end of body)
+    const nonInternalBodyChildren = Array.from(document.body.children).filter(
+      (el) => !el.hasAttribute('data-vhe-internal'),
+    );
+    expect(nonInternalBodyChildren).toHaveLength(1);
+    expect(nonInternalBodyChildren[0].className).toBe('main-wrapper');
   });
 
   it('renders FutureX Teachers Hub branding in TopNavbar and toggles dark mode', () => {
